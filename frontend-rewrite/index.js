@@ -423,6 +423,12 @@ function averageByInterval(times, values, intervalMinutes, windDirs = null) {
     : { times: times.slice(), values: resultValues };
 }
 
+function absoluteHumidity(T, RH) {
+    return 216.7 * (RH / 100) *
+        (6.112 * Math.exp((17.62 * T) / (243.12 + T))) /
+        (273.15 + T);
+}
+
 async function setGraph() {
   const data = await getGraph();
   document.getElementById("tempMin").innerHTML = `${(
@@ -432,12 +438,18 @@ async function setGraph() {
     Math.round(Math.max(...data.temp.values) * 10) / 10
   ).toFixed(1)} °C`;
 
+  document.getElementById("humiAbs").innerHTML = `${
+    absoluteHumidity(data.temp.values[data.temp.values.length - 1], 
+      data.humi.values[data.humi.values.length - 1]
+    ).toFixed(1)} g/m³`;
+
   document.getElementById("humiCurrent").innerHTML = `${data.humi.values[
     data.humi.values.length - 1
   ].toFixed(1)} %`;
   document.getElementById("humiMax").innerHTML = `${(
     Math.round(Math.max(...data.humi.values) * 10) / 10
   ).toFixed(1)} %`;
+
 
   document.getElementById("rainCurrent").innerHTML = `${(
     Math.round(data.rain.values[data.rain.values.length - 1] * 100) / 100
