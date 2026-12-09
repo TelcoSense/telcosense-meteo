@@ -174,7 +174,7 @@ function createEChart(
           show: true,
           backgroundColor: "#333",
           color: "#fff",
-          fontFamily: "Inter Variable",
+          fontFamily: "Chivo",
           fontSize: u * 1,
         },
         lineStyle: {
@@ -186,7 +186,7 @@ function createEChart(
       axisLabel: {
         fontSize: u * 1.5,
         color: "#fff",
-        fontFamily: "Inter Variable",
+        fontFamily: "Chivo",
       },
       axisLine: { lineStyle: { color: "#fff" } },
       splitLine: {
@@ -517,7 +517,7 @@ function adjustQrSquare() {
 const chartFontsReady = document.fonts ? Promise.all([
   document.fonts.load("400 16px Inter Variable", "Temperature [°C] 0123456789"),
   document.fonts.load("400 16px Chivo Mono", "00:00"),
-  document.fonts.load("600 16px Chivo Mono", "0123456789")
+  document.fonts.load("400 16px Chivo", "-0123456789.")
 ]).catch(error => console.warn("Dashboard font load failed", error)) : Promise.resolve();
 
 let refreshing = false;

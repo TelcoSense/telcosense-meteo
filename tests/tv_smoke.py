@@ -100,6 +100,11 @@ def check():
             assert fixture.graph_requests == 0
             fixture.available = True
             wait_for(live, attempts=200)
+            wait_for("Array.from(document.fonts.values()).some(f => f.family === 'Chivo' && f.status === 'loaded')")
+            assert js("""return ['date', 'time'].every(id => {
+                var style = getComputedStyle(document.getElementById(id));
+                return style.fontFamily.split(',')[0] === 'Chivo' && style.fontWeight === '600';
+            })""")
             assert js("return getComputedStyle(document.querySelector('.station-status')).display") == "none"
             assert js("return document.getElementById('temp').textContent.trim()") == "7.5 °C"
             assert js("""return ['temp', 'dewPoint', 'press', 'humiCurrent', 'sunrise'].every(id =>
@@ -153,7 +158,8 @@ def check():
                     var labels = text.filter(e => /^\\d{2}:\\d{2}$/.test(e.style.text));
                     var yAxis = chart.getOption().yAxis[0];
                     var ticks = text.filter(e => /^-?\\d/.test(e.style.text) && labels.indexOf(e) === -1);
-                    if (!ticks.length || !ticks.every(e => e.style.font.includes('Inter Variable')) ||
+                    if (!ticks.length || !ticks.every(e => e.style.font.endsWith(' Chivo')) ||
+                        yAxis.axisPointer.label.fontFamily !== 'Chivo' ||
                         !text.some(e => e.style.text === yAxis.name && e.style.font.includes('Inter Variable')) ||
                         !labels.every(e => e.style.font.includes('Chivo Mono'))) return false;
                     var edges = labels.map(function(e) {

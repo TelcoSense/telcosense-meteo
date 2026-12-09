@@ -132,7 +132,7 @@ body {
 /* ----------- TYPOGRAPHY ----------- */
 #date,
 #time {
-  font-family: "Chivo Mono", monospace;
+  font-family: "Chivo", sans-serif;
   font-size: calc(5 * var(--u));
   font-weight: 600;
 }
