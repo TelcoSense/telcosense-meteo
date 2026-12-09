@@ -2,9 +2,11 @@
 import json
 import socket
 import time
+from datetime import UTC, datetime, timedelta
 from threading import Thread
 from urllib.request import Request, urlopen
 
+from flask import request
 from werkzeug.serving import make_server
 
 from backend.app import create_app
@@ -21,9 +23,11 @@ class StationFixture:
 
     def graph(self):
         self.graph_requests += 1
-        series = {"time": ["Wed Dec  9 11:00:00 UTC 2026", "Wed Dec  9 12:00:00 UTC 2026"],
-                  "values": [2, 3]}
-        return dict(temp=series, rain=series, humi=series, windSpeed={**series, "windDir": [45, 90]})
+        start = datetime(2026, 12, 8, 18, 7, tzinfo=UTC)
+        times = [(start + timedelta(minutes=5 * i)).isoformat() for i in range(145)]
+        series = {"time": times, "values": [2 + i / 100 for i in range(len(times))]}
+        return dict(temp=series, rain=series, humi=series,
+                    windSpeed={**series, "windDir": [45] * len(times)})
 
 
 def driver(path, data=None, method=None):
@@ -45,7 +49,14 @@ def check():
         except OSError:
             time.sleep(1)
     fixture = StationFixture()
-    http = make_server("0.0.0.0", 0, create_app(fixture), threaded=True)
+    app = create_app(fixture)
+
+    @app.before_request
+    def delay_fonts():
+        if request.path.endswith(".woff2"):
+            time.sleep(0.5)
+
+    http = make_server("0.0.0.0", 0, app, threaded=True)
     Thread(target=http.serve_forever, daemon=True).start()
     try:
         session = driver("/session", {"desiredCapabilities": {
@@ -78,6 +89,40 @@ def check():
             wait_for("document.getElementById('weatherText').textContent === 'Clear'")
             assert js("return !document.body.contains(window.firstCanvas)")
             assert fixture.graph_requests >= 2
+            # Compare painted tick bounds with a fresh canvas using the loaded local font.
+            check_axes = """
+                var ctx = document.createElement('canvas').getContext('2d');
+                return ['tempChart','humiChart','rainChart','windChart'].every(function(id) {
+                    var chart = echarts.getInstanceByDom(document.getElementById(id));
+                    var labels = chart.getZr().storage.getDisplayList().filter(function(e) {
+                        return e.type === 'tspan' && !e.ignore && !e.invisible &&
+                            /^\\d{2}:\\d{2}$/.test(e.style.text);
+                    });
+                    var edges = labels.map(function(e) {
+                        ctx.font = e.style.font;
+                        var box = e.getBoundingRect().clone();
+                        box.applyTransform(e.getComputedTransform());
+                        return [box.x, box.x + box.width,
+                                Math.abs(ctx.measureText(e.style.text).width - box.width)];
+                    }).sort(function(a,b) { return a[0] - b[0]; });
+                    return edges.length >= 2 && edges.every(function(edge, i) {
+                        return edge[2] < 0.1 && (i === 0 || edges[i-1][1] <= edge[0]);
+                    });
+                });
+            """
+            assert js("return document.fonts.check('400 16px Chivo', '00:00')")
+            assert js(check_axes), "TV axis labels have incorrect font metrics or overlap"
+            # An iframe gives Chrome 56 exact mobile viewports below its minimum window width.
+            js("window.phone = document.createElement('iframe'); phone.style.border = '0';"
+               "phone.style.width = '320px'; phone.src = '/'; document.body.appendChild(phone)")
+            wait_for("phone.contentDocument.querySelector('#loading') && "
+                     "phone.contentDocument.querySelector('#loading').style.display === 'none'")
+            for width in (320, 360, 390, 430):
+                js(f"phone.style.width = '{width}px'")
+                wait_for("phone.contentWindow.echarts.getInstanceByDom("
+                         "phone.contentDocument.getElementById('tempChart')).getWidth() === "
+                         "phone.contentDocument.getElementById('tempChart').clientWidth")
+                assert js("return phone.contentWindow.Function(" + json.dumps(check_axes) + ")()"), width
             errors = [log for log in driver(path + "/log", {"type": "browser"})["value"]
                       if log["level"] == "SEVERE"]
             assert not errors, errors[:3]

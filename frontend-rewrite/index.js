@@ -37,8 +37,6 @@ function createEChart(
 
   const isMobile = window.innerWidth <= 1024;
 
-  const splitCount = isMobile ? 6 : 12;
-
   const gridLayout = isMobile
     ? {
         top: "15%",
@@ -59,6 +57,11 @@ function createEChart(
 
   const timeMin = timeData.length ? timeData[0][0].getTime() : null;
   const timeMax = timeData.length ? timeData[timeData.length - 1][0].getTime() : null;
+
+  const plotWidth = chart.getWidth() *
+    (1 - (parseFloat(gridLayout.left) + parseFloat(gridLayout.right)) / 100);
+  const labelWidth = echarts.format.getTextRect("00:00", (u * 1.5) + "px Chivo").width;
+  const mobileSplits = Math.max(1, Math.min(6, Math.floor(plotWidth / (labelWidth + 8))));
 
   const series = [
     {
@@ -103,7 +106,8 @@ function createEChart(
       type: "time",
       min: timeMin,
       max: timeMax,
-      splitNumber: splitCount,
+      splitNumber: isMobile ? mobileSplits : 12,
+      minInterval: isMobile && timeMax > timeMin ? (timeMax - timeMin) / mobileSplits : 0,
       axisPointer: {
         show: !isMobile,
         label: {
@@ -120,6 +124,7 @@ function createEChart(
         },
       },
       axisLabel: {
+        hideOverlap: isMobile,
         formatter: function (value) {
           var d = new Date(value);
           var hours = d.getHours();
@@ -586,13 +591,19 @@ function adjustQrSquare() {
   qrCol.style.height = rowHeight + "px";
 }
 
+// Canvas keeps its first text measurements. Load the local faces before chart layout.
+const chartFontsReady = document.fonts ? Promise.all([
+  document.fonts.load("400 16px Chivo", "Temperature 00:00"),
+  document.fonts.load("600 16px Chivo", "0123456789")
+]).catch(error => console.warn("Dashboard font load failed", error)) : Promise.resolve();
+
 let refreshing = false;
 async function refreshWeather() {
   if (refreshing) return;
   refreshing = true;
   try {
     const [current, graph] = await Promise.all([
-      fetchWeather("/api/meteo"), fetchWeather("/api/graph")
+      fetchWeather("/api/meteo"), fetchWeather("/api/graph"), chartFontsReady
     ]);
     renderMeteo(current);
     renderGraph(graph);
