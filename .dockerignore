@@ -4,8 +4,8 @@ backend/**
 !backend/*.py
 !backend/requirements.txt
 !backend/SUNRISE-LICENSE.txt
-!frontend-rewrite/
-!frontend-rewrite/**
+!frontend/
+!frontend/**
 **/.env
 **/.env.*
 **/__pycache__/

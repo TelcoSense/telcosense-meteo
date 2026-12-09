@@ -7,7 +7,7 @@ from .solar import sun_times
 
 CURRENT_FIELDS = {
     "humi": "humi", "press": "press", "pwd_visibility": "visib", "temp": "temp",
-    "wind_speed": "windSpeed", "rain": "rain", "pwd_pw_code": "code",
+    "wind_speed": "windSpeed", "wind_dir": "windDir", "rain": "rain", "pwd_pw_code": "code",
 }
 GRAPH_FIELDS = {
     "temp": "temp", "wind_speed": "windSpeed", "pwd_water_intensity": "rain", "humi": "humi",
@@ -37,7 +37,7 @@ class Weather:
         result = dict.fromkeys(CURRENT_FIELDS.values())
         for field, _, value in self.records("5m", CURRENT_FIELDS, "|> last()"):
             result[CURRENT_FIELDS[field]] = value
-        if not any(value is not None for key, value in result.items() if key != "code"):
+        if not any(value is not None for key, value in result.items() if key not in ("code", "windDir")):
             return None
 
         result["rainSum"] = None

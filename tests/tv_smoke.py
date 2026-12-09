@@ -61,7 +61,7 @@ def check():
 
     @app.before_request
     def delay_fonts():
-        if request.path.endswith(".woff2"):
+        if request.path.endswith((".woff2", ".ttf")):
             time.sleep(0.5)
 
     http = make_server("0.0.0.0", 0, app, threaded=True)
@@ -95,13 +95,15 @@ def check():
             assert js("return getComputedStyle(document.querySelector('.outer')).visibility") == "hidden"
             assert js("return getComputedStyle(document.querySelector('.station-status')).display") == "flex"
             wait_for("document.querySelector('.station-status img').naturalWidth > 0")
-            wait_for("document.fonts.check('400 20px Inter', 'Live readings')")
-            assert "Inter" in js("return getComputedStyle(document.getElementById('stationStatus')).fontFamily")
+            wait_for("Array.from(document.fonts.values()).some(f => f.family.includes('Inter Variable') && f.status === 'loaded')")
+            assert "Inter Variable" in js("return getComputedStyle(document.getElementById('stationStatus')).fontFamily")
             assert fixture.graph_requests == 0
             fixture.available = True
             wait_for(live, attempts=200)
             assert js("return getComputedStyle(document.querySelector('.station-status')).display") == "none"
             assert js("return document.getElementById('temp').textContent.trim()") == "7.5 °C"
+            assert js("""return ['temp', 'dewPoint', 'press', 'humiCurrent', 'sunrise'].every(id =>
+                getComputedStyle(document.getElementById(id)).fontFamily.includes('Inter Variable'))""")
             wait_for("document.getElementById('historyStatus').textContent === "
                      "'Chart history is temporarily unavailable.'")
             fixture.history_available = True
@@ -109,7 +111,22 @@ def check():
             wait_for("document.querySelectorAll('.flex-cell canvas').length === 4")
             requests_after_history_loaded = fixture.graph_requests
             assert js("return document.querySelector('img[alt*=QR]').naturalWidth") == 444
+            assert js("return document.querySelector('img[alt*=QR]').closest('a').href") == "https://telcosense.cz/"
+            check_logos = """
+                var logos = Array.from(document.querySelectorAll('.top-col-icon img'));
+                var visibleHeights = logos.map((img, i) => img.getBoundingClientRect().height *
+                    [1, 836/921, 780/847][i]);
+                return logos.length === 3 && Math.min.apply(null, visibleHeights) > 0 &&
+                    Math.max.apply(null, visibleHeights) - Math.min.apply(null, visibleHeights) < 1;
+            """
+            assert js(check_logos), "Partner logos differ in visible height"
             assert js("return !!document.querySelector('#animation canvas')")
+            assert js("""var canvas = animation.renderer.domElement;
+                return canvas.width <= 768 && canvas.height <= 432 &&
+                    canvas.clientWidth === innerWidth && canvas.clientHeight === innerHeight;""")
+            assert js("""var avg = averageByInterval([0,150000,300000,450000,600000],
+                [1,1,3,3,5], 5, [350,350,null,null,10]);
+                return avg.values.join() === '1,1,2,3,4' && Math.abs(avg.windDirs[3]) < 0.0001;""")
             js("window.firstCanvas = document.querySelector('#animation canvas')")
             fixture.code = 0
             fixture.humidity = 0
@@ -131,10 +148,14 @@ def check():
                 var ctx = document.createElement('canvas').getContext('2d');
                 return ['tempChart','humiChart','rainChart','windChart'].every(function(id) {
                     var chart = echarts.getInstanceByDom(document.getElementById(id));
-                    var labels = chart.getZr().storage.getDisplayList().filter(function(e) {
-                        return e.type === 'tspan' && !e.ignore && !e.invisible &&
-                            /^\\d{2}:\\d{2}$/.test(e.style.text);
-                    });
+                    var text = chart.getZr().storage.getDisplayList().filter(e =>
+                        e.type === 'tspan' && !e.ignore && !e.invisible);
+                    var labels = text.filter(e => /^\\d{2}:\\d{2}$/.test(e.style.text));
+                    var yAxis = chart.getOption().yAxis[0];
+                    var ticks = text.filter(e => /^-?\\d/.test(e.style.text) && labels.indexOf(e) === -1);
+                    if (!ticks.length || !ticks.every(e => e.style.font.includes('Inter Variable')) ||
+                        !text.some(e => e.style.text === yAxis.name && e.style.font.includes('Inter Variable')) ||
+                        !labels.every(e => e.style.font.includes('Chivo Mono'))) return false;
                     var edges = labels.map(function(e) {
                         ctx.font = e.style.font;
                         var box = e.getBoundingRect().clone();
@@ -147,7 +168,7 @@ def check():
                     });
                 });
             """
-            assert js("return document.fonts.check('400 16px Chivo', '00:00')")
+            assert js("return Array.from(document.fonts.values()).some(f => f.family.includes('Chivo Mono') && f.status === 'loaded')")
             assert js(check_axes), "TV axis labels have incorrect font metrics or overlap"
             # An iframe gives Chrome 56 exact mobile viewports below its minimum window width.
             js("window.phone = document.createElement('iframe'); phone.style.border = '0';"
@@ -161,10 +182,82 @@ def check():
                          "phone.contentDocument.getElementById('tempChart')).getWidth() === "
                          "phone.contentDocument.getElementById('tempChart').clientWidth")
                 assert js("return phone.contentWindow.Function(" + json.dumps(check_axes) + ")()"), width
+                assert js("return phone.contentWindow.Function(" + json.dumps(check_logos) + ")()"), width
             fixture.available = False
             js("phone.contentWindow.refreshWeather()")
             wait_for("phone.contentDocument.body.classList.contains('station-offline')")
             assert js("return phone.contentDocument.querySelector('.station-status img').offsetWidth > 0")
+
+            driver(path + "/url", {"url": f"http://{host}:{http.server_port}/showcase.html"})
+            wait_for("document.querySelector('#sky canvas') && document.getElementById('icon').naturalWidth > 0")
+            assert js("return codeSelect.value === '00' && previewAnimation.clouds.length === 3 && !previewAnimation.precipitation.length")
+            js("var sun = stationSun(540*60000,480*60000,960*60000);"
+               "previewAnimation.setLighting(skyLighting(mapCode(0,true),sun), 0);"
+               "window.calmStart = previewAnimation.clouds[1].position.x")
+            wait_for("Math.abs(previewAnimation.clouds[1].position.x - window.calmStart) > 0.001")
+            for minute in (480, 569, 720, 960):
+                js(f"minutes.value = {minute}; minutes.oninput()")
+                assert js("return getComputedStyle(skyTarget).backgroundImage.startsWith('radial-gradient')")
+                if minute == 569:
+                    assert js("return document.getElementById('details').textContent") == "PWD 00 09:29"
+            assert js("""var arc = [480,569,720,871,960].map(m => stationSun(m*60000,480*60000,960*60000));
+                return arc[0].y === 100 && arc[4].y === 100 && arc[2].y < 20 &&
+                    arc[1].y > arc[2].y && arc[3].y > arc[2].y && arc[2].x === 50;""")
+            js("codeSelect.value = '72'; codeSelect.onchange()")
+            wait_for("previewAnimation.precipitation[0].material.uniforms.flake.value.image")
+            # Compare two transparent snow-only frames, independent of the cloud texture and CSS sky.
+            assert js("""var scene = previewAnimation;
+                scene.clouds.forEach(cloud => cloud.visible = false);
+                var gl = scene.renderer.getContext(), time = scene.precipitation[0].material.uniforms.seconds;
+                function frame(seconds) {
+                    time.value = seconds;
+                    scene.renderer.render(scene.scene, scene.camera);
+                    var pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+                    gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+                    return pixels;
+                }
+                var a = frame(0), b = frame(0.5);
+                scene.clouds.forEach(cloud => cloud.visible = true);
+                return a.some((v,i) => i%4 === 3 && v > 30) && b.some((v,i) => i%4 === 3 && Math.abs(v-a[i]) > 30);""")
+            expected_codes = [0, 4, 5, 10, *range(20, 26), *range(30, 35), 40, 41, 42,
+                              *range(50, 57), *range(60, 69), *range(70, 77), *range(80, 88)]
+            assert js("return Array.from(pwdConditions.keys())") == expected_codes
+            assert js("return rows.rows.length") == len(expected_codes) + 1
+            assert js("""return codes.every(function(code, i) {
+                var day = mapCode(code, true), night = mapCode(code, false);
+                var buttons = rows.rows[i].querySelectorAll('button');
+                return buttons[0].textContent === day.skyColor && buttons[1].textContent === night.skyColor &&
+                    day.skyColor !== night.skyColor && day.text === night.text;
+            })""")
+            assert js("return [19,20,29,30].map(t => stationIsDay(t, 20, 30))") == [False, True, True, False]
+            assert js("return [20,21,22,23,24,25].every(code => mapCode(code,true).rain === 0)")
+            assert js("return mapCode(74,true).drops") == ["particle"]
+            assert js("return mapCode(67,false).drops") == ["drop", "snowflake"]
+            js("rows.rows[codes.indexOf(67)].cells[2].querySelector('button').click()")
+            wait_for("minutes.value === '1320' && previewAnimation.precipitation.length === 2")
+            assert js("return document.getElementById('icon').src.endsWith('/SLEET0.svg')")
+            assert js("""return previewAnimation.precipitation.map(points =>
+                !!points.material.defines.SNOW)""") == [False, True]
+            assert js("""return [480, 720, 960].every(minute => {
+                var sun = stationSun(minute*60000, 480*60000, 960*60000);
+                return minute === 720 ? sun.elevation > 10 : Math.abs(sun.elevation + 0.83) < 0.01;
+            })""")
+            js("window.snowCanvas = skyTarget.querySelector('canvas'); window.backgrounds = []")
+            for minute in (480, 720, 960, 1320):
+                js(f"document.querySelector('#times [value=\"{minute}\"]').click();"
+                   "backgrounds.push(skyTarget.style.backgroundImage)")
+            assert js("return new Set(backgrounds).size === 4 && backgrounds.every(v => v.includes('gradient'))")
+            js("minutes.value = 943; minutes.oninput()")
+            assert js("return document.getElementById('clock').textContent") == "15:43"
+            assert js("return skyTarget.querySelector('canvas') === snowCanvas")
+            js("codeSelect.value = 'Other'; codeSelect.onchange()")
+            wait_for("!document.querySelector('#sky canvas') && document.getElementById('icon').naturalWidth > 0")
+            assert js("return document.getElementById('condition').textContent") == "Weather unknown"
+            fixture.available = True
+            driver(path + "/url", {"url": f"http://{host}:{http.server_port}/?motion=off"})
+            wait_for(live + " && document.querySelectorAll('.flex-cell canvas').length === 4")
+            assert js("return !animation && !document.querySelector('#animation canvas') && "
+                      "getComputedStyle(document.getElementById('animation')).backgroundImage.includes('gradient')")
             errors = [log for log in driver(path + "/log", {"type": "browser"})["value"]
                       if log["level"] == "SEVERE" and not (
                           "/api/" in log["message"] and "503" in log["message"])]

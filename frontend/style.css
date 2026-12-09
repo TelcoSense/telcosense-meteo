@@ -16,7 +16,7 @@ body {
   width: 100%;
   min-height: 100%;
   overflow-x: hidden;
-  font-family: "Inter", sans-serif;
+  font-family: "Inter Variable", sans-serif;
 }
 
 /* ----------- LAYOUT WRAPPERS ----------- */
@@ -132,7 +132,7 @@ body {
 /* ----------- TYPOGRAPHY ----------- */
 #date,
 #time {
-  font-family: "Chivo", sans-serif;
+  font-family: "Chivo Mono", monospace;
   font-size: calc(5 * var(--u));
   font-weight: 600;
 }
@@ -380,6 +380,7 @@ body {
 }
 
 .top-col-icon {
+  --logo-height: calc(6.7 * var(--u));
   flex: 1;
   display: flex;
   align-items: center;
@@ -387,9 +388,14 @@ body {
 }
 
 .top-col-icon img {
-  max-height: calc(7.4 * var(--u));
+  height: var(--logo-height);
+  width: auto;
   object-fit: contain;
 }
+
+/* Account for transparent padding around the EU and TA ČR artwork. */
+.top-col-icon .eu-logo { height: calc(1.10 * var(--logo-height)); }
+.top-col-icon .tacr-logo { height: calc(1.085 * var(--logo-height)); }
 
 .top-col-2-images {
   display: flex;
@@ -459,7 +465,7 @@ body {
   background: #1f2937;
   color: white;
   text-align: center;
-  font: 400 calc(1rem + 0.6vw)/1.4 "Inter", sans-serif;
+  font: 400 calc(1rem + 0.6vw)/1.4 "Inter Variable", sans-serif;
 }
 .station-status img {
   width: 18rem;
@@ -572,10 +578,13 @@ a {
     margin: calc(1 * var(--u)) auto;
   }
 
+  .top-col-icon {
+    --logo-height: calc(5.5 * var(--u));
+  }
+
   .top-col-icon img {
     margin-top: calc(1 * var(--u));
     margin-bottom: calc(1 * var(--u));
-    max-height: calc(6 * var(--u));
   }
 
   .top-col-text-tacr {

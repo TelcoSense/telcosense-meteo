@@ -28,7 +28,7 @@ class WeatherTests(unittest.TestCase):
 
     def test_current_uses_aggregate_without_time_and_wrapped_snow_counter(self):
         self.api.query_stream.side_effect = [
-            [record("pwd_pw_code", 61, 0), record("temp", 8.5, 0)],
+            [record("pwd_pw_code", 61, 0), record("temp", 8.5, 0), record("wind_dir", 270, 0)],
             [record("rain", 3.75)],
             [record("pwd_snow_sum", 2, 1), record("pwd_snow_sum", 998, 0)],
         ]
@@ -37,6 +37,7 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(response.json["rainSum"], 3.75)
         self.assertEqual(response.json["snowSum"], 3)
         self.assertEqual(response.json["code"], 61)
+        self.assertEqual(response.json["windDir"], 270)
         self.assertEqual(response.json["temp"], 8.5)
         self.assertEqual(response.headers["Access-Control-Allow-Origin"], "*")
 

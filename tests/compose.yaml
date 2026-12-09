@@ -4,6 +4,7 @@ services:
     image: selenium/standalone-chrome:3.1.0@sha256:647dbe6c10a1b634ebe62f02bcba809f6c2d7ec1819d06f38dace47f419f735c
     shm_size: 1gb
   check:
+    image: telcosense-meteo:test
     build: ..
     depends_on:
       - browser

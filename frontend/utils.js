@@ -1,0 +1,196 @@
+// Vaisala PWD SYNOP output, WMO table 4680. Colors are dashboard design choices.
+function sky(day, night, icon, density, count = 0, drops = []) {
+  return {day, night, icon, density, count, drops};
+}
+
+const skies = {
+  clear: sky("#60B2FE", "#192F50", "CLEAR", 150000),
+  haze: sky("#AD9E86", "#49423C", "FOG", 65000),
+  denseHaze: sky("#958773", "#3B3632", "FOG", 50000),
+  mist: sky("#A4B6BB", "#485761", "FOG", 50000),
+  fog: sky("#919FA3", "#3C464C", "FOG", 30000),
+  thinFog: sky("#A0AEB2", "#49545B", "FOG", 50000),
+  thickFog: sky("#808D92", "#333E45", "FOG", 20000),
+  recent: sky("#7894A4", "#304252", "PCLOUDY", 70000),
+  unknown: sky("#78838C", "#333D48", "UNKNOWN", Infinity),
+
+  precip: sky("#687F92", "#324353", "RAIN", 40000, 800, ["particle"]),
+  heavyPrecip: sky("#40576D", "#22303F", "RAIN", 20000, 4000, ["particle"]),
+  lightDrizzle: sky("#819CA3", "#3A505A", "RAIN", 50000, 200, ["drop"]),
+  drizzle: sky("#6E8C96", "#30454F", "RAIN", 40000, 400, ["drop"]),
+  heavyDrizzle: sky("#587887", "#273B47", "RAIN", 35000, 800, ["drop"]),
+  lightRain: sky("#6085A2", "#30485F", "RAIN", 40000, 1600, ["drop"]),
+  rain: sky("#476C8D", "#24394E", "RAIN", 30000, 3200, ["drop"]),
+  heavyRain: sky("#324F6D", "#192B3D", "RAIN", 20000, 6400, ["drop"]),
+  downpour: sky("#293F5A", "#142234", "SHOWER", 16000, 8000, ["drop"]),
+
+  lightFreezingDrizzle: sky("#929CAB", "#434A5D", "SLEET", 50000, 200, ["drop"]),
+  freezingDrizzle: sky("#818CA1", "#394155", "SLEET", 40000, 400, ["drop"]),
+  heavyFreezingDrizzle: sky("#707C93", "#303A4D", "SLEET", 35000, 800, ["drop"]),
+  lightFreezingRain: sky("#818CAC", "#3E4560", "SLEET", 40000, 1600, ["drop"]),
+  freezingRain: sky("#6A7698", "#303951", "SLEET", 30000, 3200, ["drop"]),
+  heavyFreezingRain: sky("#566280", "#242D44", "SLEET", 20000, 6400, ["drop"]),
+  lightMix: sky("#939BB0", "#464D63", "SLEET", 40000, 1600, ["drop", "snowflake"]),
+  mix: sky("#788399", "#333D53", "SLEET", 25000, 4000, ["drop", "snowflake"]),
+  lightSnow: sky("#AEC4D1", "#516678", "SNOW", 40000, 1600, ["snowflake"]),
+  snow: sky("#96B0C1", "#415769", "SNOW", 30000, 3200, ["snowflake"]),
+  heavySnow: sky("#829CAF", "#344859", "SNOW", 20000, 6400, ["snowflake"]),
+  lightPellets: sky("#94ACAF", "#41595D", "HAIL", 40000, 1600, ["particle"]),
+  pellets: sky("#7B989E", "#33494F", "HAIL", 30000, 3200, ["particle"]),
+  heavyPellets: sky("#627F87", "#263A42", "HAIL", 20000, 6400, ["particle"]),
+};
+
+// Unqualified reports use a representative intensity without claiming a measured one.
+const pwdConditions = new Map([
+  [0, ["Clear", skies.clear]],
+  [4, ["Haze, smoke or dust", skies.haze]],
+  [5, ["Dense haze, smoke or dust", skies.denseHaze]],
+  [10, ["Mist", skies.mist]],
+  [20, ["Recent fog", skies.recent]],
+  [21, ["Recent precipitation", skies.recent]],
+  [22, ["Recent drizzle or snow grains", skies.recent]],
+  [23, ["Recent rain", skies.recent]],
+  [24, ["Recent snow", skies.recent]],
+  [25, ["Recent freezing precipitation", skies.recent]],
+  [30, ["Fog", skies.fog]],
+  [31, ["Patchy fog", skies.thinFog]],
+  [32, ["Thinning fog", skies.thinFog]],
+  [33, ["Steady fog", skies.fog]],
+  [34, ["Thickening fog", skies.thickFog]],
+  [40, ["Precipitation", skies.precip]],
+  [41, ["Light to moderate precipitation", skies.precip]],
+  [42, ["Heavy precipitation", skies.heavyPrecip]],
+  [50, ["Drizzle", skies.drizzle]],
+  [51, ["Light drizzle", skies.lightDrizzle]],
+  [52, ["Moderate drizzle", skies.drizzle]],
+  [53, ["Heavy drizzle", skies.heavyDrizzle]],
+  [54, ["Light freezing drizzle", skies.lightFreezingDrizzle]],
+  [55, ["Moderate freezing drizzle", skies.freezingDrizzle]],
+  [56, ["Heavy freezing drizzle", skies.heavyFreezingDrizzle]],
+  [60, ["Rain", skies.rain]],
+  [61, ["Light rain", skies.lightRain]],
+  [62, ["Moderate rain", skies.rain]],
+  [63, ["Heavy rain", skies.heavyRain]],
+  [64, ["Light freezing rain", skies.lightFreezingRain]],
+  [65, ["Moderate freezing rain", skies.freezingRain]],
+  [66, ["Heavy freezing rain", skies.heavyFreezingRain]],
+  [67, ["Light rain and snow", skies.lightMix]],
+  [68, ["Moderate to heavy rain and snow", skies.mix]],
+  [70, ["Snow", skies.snow]],
+  [71, ["Light snow", skies.lightSnow]],
+  [72, ["Moderate snow", skies.snow]],
+  [73, ["Heavy snow", skies.heavySnow]],
+  [74, ["Light ice pellets", skies.lightPellets]],
+  [75, ["Moderate ice pellets", skies.pellets]],
+  [76, ["Heavy ice pellets", skies.heavyPellets]],
+  [80, ["Intermittent precipitation", skies.precip, "SHOWER"]],
+  [81, ["Light rain showers", skies.lightRain, "SHOWER"]],
+  [82, ["Moderate rain showers", skies.rain, "SHOWER"]],
+  [83, ["Heavy rain showers", skies.heavyRain, "SHOWER"]],
+  [84, ["Violent rain showers", skies.downpour]],
+  [85, ["Light snow showers", skies.lightSnow]],
+  [86, ["Moderate snow showers", skies.snow]],
+  [87, ["Heavy snow showers", skies.heavySnow]],
+]);
+
+function mapCode(code, isDay) {
+  const [text, palette, icon = palette.icon] = pwdConditions.get(code) ||
+    ["Weather unknown", skies.unknown];
+  return {
+    text,
+    icon: icon + (isDay ? "1" : "0"),
+    palette,
+    skyColor: isDay ? palette.day : palette.night,
+    cloudDensity: palette.density,
+    rain: palette.count,
+    drops: palette.drops,
+  };
+}
+
+function stationIsDay(now, sunrise, sunset) {
+  return now >= sunrise && now < sunset;
+}
+
+// Recover the daily solar arc from the two station events. At either event
+// the sun's center is about 0.83 degrees below the geometric horizon.
+function stationSun(now, sunrise, sunset) {
+  if (!Number.isFinite(now) || !Number.isFinite(sunrise) || !Number.isFinite(sunset) || sunset <= sunrise) {
+    return {elevation: -18, x: 50, y: 120, isDay: false};
+  }
+  const radians = Math.PI / 180;
+  const latitude = 49.22712 * radians;
+  const noon = (sunrise + sunset) / 2;
+  const anglePerMs = Math.PI / 43200000;
+  const halfDay = (sunset - noon) * anglePerMs;
+  const a = Math.sin(latitude);
+  const b = Math.cos(latitude) * Math.cos(halfDay);
+  const declination = Math.asin(Math.sin(-0.83 * radians) / Math.hypot(a, b)) - Math.atan2(b, a);
+  const hourAngle = (now - noon) * anglePerMs;
+  const height = a * Math.sin(declination) + Math.cos(latitude) * Math.cos(declination) * Math.cos(hourAngle);
+  // Frame the daily arc between the horizon and the upper sky at solar noon.
+  // Keep the physical elevation for twilight colors and atmospheric glow.
+  const horizon = Math.cos(halfDay);
+  const arc = (Math.cos(hourAngle) - horizon) / (1 - horizon);
+  const dayProgress = Math.max(0, Math.min(1, (now - sunrise) / (sunset - sunrise)));
+  return {
+    elevation: Math.asin(Math.max(-1, Math.min(1, height))) / radians,
+    // Illustrative east-to-west view, shared by the dashboard and preview.
+    x: 9 + 82 * dayProgress,
+    y: 100 - 86 * arc,
+    isDay: stationIsDay(now, sunrise, sunset),
+  };
+}
+
+function smoothStep(low, high, value) {
+  const t = Math.max(0, Math.min(1, (value - low) / (high - low)));
+  return t * t * (3 - 2 * t);
+}
+
+function mixSky(from, to, amount) {
+  let color = "#";
+  for (let i = 1; i < 7; i += 2) {
+    const start = parseInt(from.slice(i, i + 2), 16);
+    const end = parseInt(to.slice(i, i + 2), 16);
+    color += ("0" + Math.round(start + (end - start) * amount).toString(16)).slice(-2);
+  }
+  return color;
+}
+
+function skyLighting(weather, sun) {
+  const p = weather.palette;
+  const daylight = smoothStep(-9, 12, sun.elevation);
+  const twilight = smoothStep(-10, -1, sun.elevation) * (1 - smoothStep(0, 12, sun.elevation));
+  let transmission = Math.max(0.1, Math.min(0.85, p.density / 85000));
+  if (p.icon === "FOG") transmission = 0.18;
+  if (p === skies.clear) transmission = 1;
+  if (p === skies.unknown) transmission = 0;
+  const base = mixSky(p.night, p.day, daylight);
+  const top = mixSky(base, "#091831", 0.12 + transmission * 0.30);
+  const pale = mixSky(base, "#E4EDF2", 0.09 + 0.34 * daylight);
+  const horizon = mixSky(pale, "#F3A775", twilight * transmission * 0.85);
+  const glow = twilight * transmission;
+  const position = " at " + sun.x.toFixed(2) + "% " + sun.y.toFixed(2) + "%";
+  const layers = [];
+  if (p === skies.clear && sun.elevation > -9) {
+    const lowSun = 1 - smoothStep(0, 15, sun.elevation);
+    const core = mixSky("#FFFFF6", "#FFDF99", lowSun);
+    const rim = mixSky("#FFF9DA", "#FFC578", lowSun);
+    // Keep the apparent disc size proportional to the sky's height across aspect ratios.
+    // The wider halo fades through twilight after the disc drops below the frame.
+    const strength = smoothStep(-9, -1.5, sun.elevation);
+    const tint = mixSky("#FFF5DA", "#FFBD7A", lowSun);
+    const rgb = [1, 3, 5].map(i => parseInt(tint.slice(i, i + 2), 16)).join(",");
+    const halo = opacity => "rgba(" + rgb + "," + (strength * opacity).toFixed(3) + ")";
+    layers.push("radial-gradient(circle var(--solar-halo, 96px)" + position + ", " + core +
+      " 0%, " + core + " 5.2%, " + rim + " 6.4%, " + halo(0.82) + " 7.6%, " +
+      halo(0.55) + " 11%, " + halo(0.26) + " 22%, " + halo(0.10) + " 45%, " + halo(0) + " 100%)");
+  }
+  layers.push("radial-gradient(ellipse at " + sun.x.toFixed(2) + "% 100%, rgba(255,184,121," +
+    glow.toFixed(3) + "), rgba(255,184,121,0) 62%)");
+  layers.push("linear-gradient(to bottom, " + top + ", " + base + " 60%, " + horizon + ")");
+  return {
+    background: layers.join(", "),
+    cloud: mixSky(mixSky("#263349", "#CCD2DA", daylight), "#DBAA94", glow * 0.65),
+    precipitation: mixSky("#8999AF", "#F8FBFF", 0.20 + 0.80 * daylight),
+  };
+}

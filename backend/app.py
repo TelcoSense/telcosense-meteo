@@ -11,7 +11,7 @@ from waitress import serve
 
 from .weather import Weather
 
-FRONTEND = Path(__file__).resolve().parents[1] / "frontend-rewrite"
+FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 
 
 def create_app(weather):

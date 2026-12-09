@@ -1,0 +1,45 @@
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1260px; padding: 32px 5vw; background: #f2f4f4; color: #172f39; font: 16px/1.5 "Inter Variable", sans-serif; }
+a { color: #255966; }
+header { padding-bottom: 24px; border-bottom: 1px solid #becacc; }
+header a { font-weight: 600; }
+h1, h2 { font-family: "Chivo Mono", monospace; line-height: 1.12; }
+h1 { margin: 26px 0 8px; font-size: 44px; }
+header p { max-width: 700px; margin: 0; }
+main { display: flex; align-items: flex-start; margin: 28px 0; }
+.preview { position: sticky; top: 16px; width: 43%; margin-right: 5%; }
+main > section + section { flex: 1; min-width: 0; }
+.scene { position: relative; height: 300px; height: min(40vh, 360px); min-height: 170px; overflow: hidden; border-radius: 8px; }
+#sky { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#sky canvas { display: block; width: 100%; height: 100%; }
+.caption { display: flex; align-items: center; padding: 10px 0 0; }
+.caption img { margin-right: 10px; }
+.caption span { font-size: 13px; }
+h2 { margin: 2px 0 0; font-size: 26px; }
+.preview > label, legend { display: block; font-weight: 600; margin: 16px 0 6px; padding: 0; }
+select { width: 100%; padding: 8px; font: inherit; color: inherit; border: 1px solid #aebcbf; background: white; }
+fieldset { margin: 14px 0; padding: 0; border: 0; }
+fieldset label { margin-right: 16px; }
+#minutes { display: block; width: 100%; margin: 8px 0 12px; }
+#times { display: flex; margin-bottom: 6px; }
+#times button { flex: 1; padding: 6px 2px; border: 1px solid #aebcbf; background: white; color: #263d46; cursor: pointer; font: inherit; font-size: 14px; }
+#times button[aria-pressed=true] { background: #204a55; color: white; }
+fieldset small { color: #4a646c; }
+table { width: 100%; border-collapse: collapse; }
+caption { text-align: left; padding-bottom: 12px; }
+th, td { padding: 8px 4px; text-align: left; border-bottom: 1px solid #cbd4d6; }
+thead th { font-size: 14px; }
+tbody th { font-size: 14px; font-weight: 500; }
+tbody th span { display: inline-block; min-width: 2em; color: #4a646c; font-variant-numeric: tabular-nums; }
+.swatch { width: 100%; min-width: 69px; padding: 6px; background: white; color: #263d46; font: 12px "Chivo Mono", monospace; text-align: left; border: 1px solid #ced8da; border-radius: 4px; cursor: pointer; }
+.swatch::before { content: ''; display: block; height: 14px; margin-bottom: 4px; border-radius: 2px; background: var(--color); }
+.swatch[aria-pressed=true] { border-color: #204a55; box-shadow: 0 0 0 1px #204a55; }
+button:focus, select:focus, input:focus { outline: 2px solid #206ba6; outline-offset: 2px; }
+footer { border-top: 1px solid #becacc; padding-top: 16px; font-size: 14px; }
+@media (max-width: 720px) {
+  body { padding: 18px 14px; }
+  h1 { font-size: 36px; }
+  main { display: block; }
+  .preview { position: static; width: 100%; margin: 0 0 24px; }
+  .scene { height: 215px; }
+}

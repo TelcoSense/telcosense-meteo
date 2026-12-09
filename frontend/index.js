@@ -1,6 +1,4 @@
-let tempChart, rainChart, windChart, humiChart;
 let animation;
-let lastWeather;
 let lastGraph;
 
 const ARROW_SVG_URL =
@@ -73,7 +71,7 @@ function createEChart(
 
   const plotWidth = chart.getWidth() *
     (1 - (parseFloat(gridLayout.left) + parseFloat(gridLayout.right)) / 100);
-  const labelWidth = echarts.format.getTextRect("00:00", (u * 1.5) + "px Chivo").width;
+  const labelWidth = echarts.format.getTextRect("00:00", (u * 1.5) + "px Chivo Mono").width;
   const mobileSplits = Math.max(1, Math.min(6, Math.floor(plotWidth / (labelWidth + 8))));
 
   const series = [
@@ -109,6 +107,7 @@ function createEChart(
   }
 
   const option = {
+    textStyle: { fontFamily: "Inter Variable" },
     backgroundColor: "transparent",
     animation: false,
     grid: gridLayout,
@@ -127,7 +126,7 @@ function createEChart(
           show: true,
           backgroundColor: "#333",
           color: "#fff",
-          fontFamily: "Chivo",
+          fontFamily: "Chivo Mono",
           fontSize: u * 1,
         },
         lineStyle: {
@@ -148,7 +147,7 @@ function createEChart(
         },
         fontSize: u * 1.5,
         color: "#fff",
-        fontFamily: "Chivo",
+        fontFamily: "Chivo Mono",
       },
       axisLine: { lineStyle: { color: "#fff" } },
       splitLine: {
@@ -166,7 +165,7 @@ function createEChart(
       nameRotate: 90,
       nameTextStyle: {
         color: "#fff",
-        fontFamily: "Chivo",
+        fontFamily: "Inter Variable",
         fontSize: u * 1.5,
       },
       axisPointer: {
@@ -175,7 +174,7 @@ function createEChart(
           show: true,
           backgroundColor: "#333",
           color: "#fff",
-          fontFamily: "Chivo",
+          fontFamily: "Inter Variable",
           fontSize: u * 1,
         },
         lineStyle: {
@@ -187,7 +186,7 @@ function createEChart(
       axisLabel: {
         fontSize: u * 1.5,
         color: "#fff",
-        fontFamily: "Chivo",
+        fontFamily: "Inter Variable",
       },
       axisLine: { lineStyle: { color: "#fff" } },
       splitLine: {
@@ -225,8 +224,8 @@ function renderMeteo(data) {
   document.getElementById("sunrise").textContent = sunrise.format("HH:mm");
   document.getElementById("sunset").textContent = sunset.format("HH:mm");
 
-  const isDay = moment().isAfter(sunrise) && moment().isBefore(sunset);
-  const weather = mapCode(data.code, isDay);
+  const sun = stationSun(Date.now(), sunrise.valueOf(), sunset.valueOf());
+  const weather = mapCode(data.code, sun.isDay);
 
   const weatherTextSpan = document.getElementById("weatherText");
   weatherTextSpan.textContent = weather.text;
@@ -234,36 +233,20 @@ function renderMeteo(data) {
   const weatherIcon = document.getElementById("weatherIcon");
   weatherIcon.src = `../public/SVG/${weather.icon}.svg`;
 
-  document.documentElement.style.backgroundColor = weather.skyColor;
-
-  const settings = {cloud: weather.cloudTexture, drop: weather.dropTexture || "drop",
-    rain: weather.rain, color: weather.skyColor, density: weather.cloudDensity};
-  const key = JSON.stringify(settings);
-  if (key === lastWeather) return;
-  lastWeather = key;
-  if (animation) animation.dispose();
-  animation = null;
-  try {
-    animation = new Rain({
-      target: document.getElementById("animation"),
-      resources: {cloud: "public/" + settings.cloud + ".png", drop: "public/" + settings.drop + ".png"},
-      rainCount: settings.rain,
-      skyColor: settings.color,
-      cloudDensity: settings.density
-    });
-  } catch (error) {
-    // The station readings and charts also work on TVs without WebGL.
-    console.warn("Weather animation unavailable", error);
-  }
+  // The scene faces south: an easterly wind carries flakes toward screen right.
+  const crosswind = Number.isFinite(windSpeed) && Number.isFinite(data.windDir)
+    ? windSpeed * Math.sin(data.windDir * Math.PI / 180) : 0;
+  animation = showWeatherSky(document.getElementById("animation"), weather, sun, crosswind, animation);
 }
 
 function averageByInterval(times, values, intervalMinutes, windDirs = null) {
   const intervalMs = intervalMinutes * 60 * 1000;
   const buckets = {};
+  const timestamps = times.map(time => new Date(time).getTime());
 
   // Step 1: Group values (and optionally windDirs) into buckets
   for (let i = 0; i < times.length; i++) {
-    const t = new Date(times[i]).getTime();
+    const t = timestamps[i];
     const bucketTime = Math.floor(t / intervalMs) * intervalMs;
 
     if (!buckets[bucketTime]) {
@@ -305,65 +288,24 @@ function averageByInterval(times, values, intervalMinutes, windDirs = null) {
     }
   }
 
-  // Step 3: Interpolate back to original timestamps
-  const resultValues = [];
-  const resultDirs = [];
-
-  for (let i = 0; i < times.length; i++) {
-    const t = new Date(times[i]).getTime();
-
-    let beforeVal = null,
-      afterVal = null;
-    let beforeDir = null,
-      afterDir = null;
-
-    for (let j = 0; j < averagedValues.length; j++) {
-      if (averagedValues[j][0] <= t) beforeVal = averagedValues[j];
-      if (averagedValues[j][0] >= t) {
-        afterVal = averagedValues[j];
-        break;
-      }
+  // Bucket centers are sorted. Locate each interval without rescanning the series.
+  function interpolate(samples, t, circular) {
+    if (!samples.length || !Number.isFinite(t)) return null;
+    let lo = 0, hi = samples.length - 1;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (samples[mid][0] < t) lo = mid + 1;
+      else hi = mid;
     }
-
-    if (!beforeVal && afterVal) {
-      resultValues.push(afterVal[1]);
-    } else if (beforeVal && !afterVal) {
-      resultValues.push(beforeVal[1]);
-    } else if (beforeVal && afterVal) {
-      const [t0, v0] = beforeVal;
-      const [t1, v1] = afterVal;
-      resultValues.push(
-        t1 === t0 ? v0 : v0 + ((v1 - v0) * (t - t0)) / (t1 - t0)
-      );
-    } else {
-      resultValues.push(null);
-    }
-
-    if (windDirs) {
-      for (let j = 0; j < averagedDirs.length; j++) {
-        if (averagedDirs[j][0] <= t) beforeDir = averagedDirs[j];
-        if (averagedDirs[j][0] >= t) {
-          afterDir = averagedDirs[j];
-          break;
-        }
-      }
-
-      if (!beforeDir && afterDir) {
-        resultDirs.push(afterDir[1]);
-      } else if (beforeDir && !afterDir) {
-        resultDirs.push(beforeDir[1]);
-      } else if (beforeDir && afterDir) {
-        const [t0, d0] = beforeDir;
-        const [t1, d1] = afterDir;
-        // Interpolate circularly
-        let delta = ((d1 - d0 + 540) % 360) - 180;
-        const interp = t0 === t1 ? d0 : (d0 + (delta * (t - t0)) / (t1 - t0) + 360) % 360;
-        resultDirs.push(interp);
-      } else {
-        resultDirs.push(null);
-      }
-    }
+    const [end, value] = samples[lo];
+    if (lo === 0 || t >= end) return value;
+    const [start, previous] = samples[lo - 1];
+    const delta = circular ? ((value - previous + 540) % 360) - 180 : value - previous;
+    const result = previous + delta * (t - start) / (end - start);
+    return circular ? (result + 360) % 360 : result;
   }
+  const resultValues = timestamps.map(t => interpolate(averagedValues, t, false));
+  const resultDirs = windDirs && timestamps.map(t => interpolate(averagedDirs, t, true));
 
   return windDirs
     ? { times: times.slice(), values: resultValues, windDirs: resultDirs }
@@ -427,21 +369,21 @@ function renderGraph(data) {
     }
   }
 
-  tempChart = createEChart(
+  createEChart(
     "tempChart",
     data.temp.values,
     data.temp.time,
     "Temperature [°C]"
   );
 
-  humiChart = createEChart(
+  createEChart(
     "humiChart",
     data.humi.values,
     data.humi.time,
     "Humidity [%]"
   );
 
-  rainChart = createEChart(
+  createEChart(
     "rainChart",
     data.rain.values,
     data.rain.time,
@@ -455,7 +397,7 @@ function renderGraph(data) {
     rotations: arrowRotations,
   };
 
-  windChart = createEChart(
+  createEChart(
     "windChart",
     windAvg.values,
     windAvg.times,
@@ -468,7 +410,8 @@ function renderGraph(data) {
 function setTimeDate() {
   const now = moment();
   const dateDiv = document.getElementById("date");
-  dateDiv.textContent = now.format("DD.MM.YYYY");
+  const date = now.format("DD.MM.YYYY");
+  if (dateDiv.textContent !== date) dateDiv.textContent = date;
   const timeDiv = document.getElementById("time");
   timeDiv.textContent = now.format("HH:mm:ss");
 }
@@ -498,7 +441,6 @@ function handleChartResize() {
     prevBoundingRect = rect;
 
     if (lastGraph) {
-      [tempChart, humiChart, rainChart, windChart].forEach(chart => chart.resize());
       renderGraph(lastGraph);
     }
   }, 150);
@@ -573,8 +515,9 @@ function adjustQrSquare() {
 
 // Canvas keeps its first text measurements. Load the local faces before chart layout.
 const chartFontsReady = document.fonts ? Promise.all([
-  document.fonts.load("400 16px Chivo", "Temperature 00:00"),
-  document.fonts.load("600 16px Chivo", "0123456789")
+  document.fonts.load("400 16px Inter Variable", "Temperature [°C] 0123456789"),
+  document.fonts.load("400 16px Chivo Mono", "00:00"),
+  document.fonts.load("600 16px Chivo Mono", "0123456789")
 ]).catch(error => console.warn("Dashboard font load failed", error)) : Promise.resolve();
 
 let refreshing = false;
@@ -627,7 +570,6 @@ async function refreshWeather() {
     }
     if (animation) animation.dispose();
     animation = null;
-    lastWeather = null;
     lastGraph = null;
     nextGraphAt = 0;
     historyStatus("Loading chart history…");
