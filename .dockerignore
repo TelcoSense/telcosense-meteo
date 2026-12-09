@@ -1,0 +1,11 @@
+**
+!backend/
+backend/**
+!backend/*.py
+!backend/requirements.txt
+!backend/SUNRISE-LICENSE.txt
+!frontend-rewrite/
+!frontend-rewrite/**
+**/.env
+**/.env.*
+**/__pycache__/

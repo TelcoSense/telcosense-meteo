@@ -1,24 +1,34 @@
-# telcosense-meteo
+# TelcoSense Meteo
 
-Simple web app for weather visualization.
+The Technická 12 weather dashboard shows current station readings and four time-series charts. A single Python container serves the dashboard and its API. It reads the `reference_vut` measurement in the `realtime_gauges` bucket of an existing InfluxDB 2 server. The browser loads the fonts, charts and weather animation from the app itself.
 
-## Overview
+## Run with Docker Compose
 
-This repository contains a lightweight web application for visualizing current meteorological conditions and short-term time series. It provides a compact dashboard-style UI with live values and interactive charts (e.g., temperature, rainfall intensity, wind, humidity), intended for continuous display on desktop or mobile devices.
+Copy the configuration template and edit `.env` on the host.
 
-The application fetches data from backend API endpoints and renders charts in the browser.
+```sh
+cp .env.example .env
+```
 
-## Contents
+Set `METEO_INFLUX_URL` to an address reachable from the container, `METEO_INFLUX_ORG` to the organization name and `METEO_INFLUXDB_TOKEN` to a token with read access to the bucket. The token stays on the server.
 
-- Frontend web UI for weather visualization
-- Periodic fetching of current conditions and time-series data
-- Chart rendering for key variables (temperature, rain, wind, humidity)
-- Responsive layout handling for desktop and mobile displays
+```sh
+docker compose up -d --build --wait
+```
 
-## Usage
+Open `http://127.0.0.1:8082` on the host. For a TV on the LAN, set `METEO_BIND_IP` in `.env` to the VM's LAN address and run the same Compose command. Open that address on port 8082 from the TV. Set `METEO_HTTP_PORT` to choose another host port.
 
-Run the application using a static web server and configure the backend API base URL as needed.  
-The UI periodically refreshes current conditions and graphs on a fixed interval.
+The dashboard reads current conditions from `GET /api/meteo` and chart history from `GET /api/graph`. Both paths also work directly for other clients. Compose checks whether the dashboard is served. A request to either API endpoint also exercises the InfluxDB connection.
+
+## Test
+
+Run the Python tests and the Chrome 56 smoke test from the repository root. Both use fixture observations and work without station credentials. The browser test starts an isolated test network, loads the dashboard, checks the four charts, and changes the weather to exercise the animation. The legacy Chrome image targets Linux x86-64.
+
+```sh
+docker compose -f tests/compose.yaml run --build --rm --no-deps check python -m unittest discover -v -s /checks
+docker compose -f tests/compose.yaml up --build --abort-on-container-exit --exit-code-from check
+docker compose -f tests/compose.yaml down
+```
 
 ## License
 

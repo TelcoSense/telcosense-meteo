@@ -1,5 +1,7 @@
 let tempChart, rainChart, windChart, humiChart;
-let prevWeatherObj;
+let animation;
+let lastWeather;
+let lastGraph;
 
 const ARROW_SVG_URL =
   "data:image/svg+xml;base64," +
@@ -10,26 +12,10 @@ const ARROW_SVG_URL =
       "</g></svg>"
   );
 
-async function getMeteo() {
-  const data = fetch(`${BACKEND_URL}/api/meteo`)
-    .then((res) => {
-      return res.json();
-    })
-    .then((res) => {
-      return res;
-    });
-  return data;
-}
-
-async function getGraph() {
-  const data = fetch(`${BACKEND_URL}/api/graph`)
-    .then((res) => {
-      return res.json();
-    })
-    .then((res) => {
-      return res;
-    });
-  return data;
+async function fetchWeather(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error("Weather request failed: " + response.status);
+  return response.json();
 }
 
 function createEChart(
@@ -41,7 +27,7 @@ function createEChart(
   symbolOptions = {}
 ) {
   const container = document.getElementById(containerId);
-  const chart = echarts.init(container);
+  const chart = echarts.getInstanceByDom(container) || echarts.init(container);
   const u =
     parseFloat(
       getComputedStyle(document.querySelector(".container")).getPropertyValue(
@@ -71,8 +57,8 @@ function createEChart(
     return [new Date(l), seriesData[i]];
   });
 
-  const timeMin = new Date(xLabels[0]).getTime();
-  const timeMax = new Date(xLabels[xLabels.length - 1]).getTime();
+  const timeMin = timeData.length ? timeData[0][0].getTime() : null;
+  const timeMax = timeData.length ? timeData[timeData.length - 1][0].getTime() : null;
 
   const series = [
     {
@@ -119,7 +105,7 @@ function createEChart(
       max: timeMax,
       splitNumber: splitCount,
       axisPointer: {
-        show: isMobile ? false : true,
+        show: !isMobile,
         label: {
           show: true,
           backgroundColor: "#333",
@@ -166,7 +152,7 @@ function createEChart(
         fontSize: u * 1.5,
       },
       axisPointer: {
-        show: isMobile ? false : true,
+        show: !isMobile,
         label: {
           show: true,
           backgroundColor: "#333",
@@ -195,19 +181,18 @@ function createEChart(
     series: series,
   };
 
-  chart.setOption(option);
+  chart.setOption(option, true);
   return chart;
 }
 
-async function setMeteo() {
-  const data = await getMeteo();
+function renderMeteo(data) {
   const tempSpan = document.getElementById("temp");
   const pressSpan = document.getElementById("press");
   const visibSpan = document.getElementById("visib");
 
-  tempSpan.innerHTML = `${(Math.round(data.temp * 10) / 10).toFixed(1)}  °C`;
-  pressSpan.innerHTML = `${(Math.round(data.press * 10) / 10).toFixed(1)} hPa`;
-  visibSpan.innerHTML = `${data.visib} m`;
+  tempSpan.textContent = `${(Math.round(data.temp * 10) / 10).toFixed(1)}  °C`;
+  pressSpan.textContent = `${(Math.round(data.press * 10) / 10).toFixed(1)} hPa`;
+  visibSpan.textContent = `${data.visib} m`;
 
   const feelsLikeSpan = document.getElementById("feelsLike");
   const dewPointSpan = document.getElementById("dewPoint");
@@ -220,7 +205,7 @@ async function setMeteo() {
         Math.exp((17.27 * data.temp) / (237.7 + data.temp))) -
     0.7 * data.windSpeed -
     4.0;
-  feelsLikeSpan.innerHTML = `${(Math.round(feelsLike * 10) / 10).toFixed(
+  feelsLikeSpan.textContent = `${(Math.round(feelsLike * 10) / 10).toFixed(
     1
   )}  °C`;
 
@@ -231,10 +216,10 @@ async function setMeteo() {
     (17.625 -
       Math.log(data.humi / 100) -
       (17.625 * data.temp) / (243.04 + data.temp));
-  dewPointSpan.innerHTML = `${(Math.round(dewPoint * 10) / 10).toFixed(1)}  °C`;
+  dewPointSpan.textContent = `${(Math.round(dewPoint * 10) / 10).toFixed(1)}  °C`;
 
   const rainSumSpan = document.getElementById("rainSum");
-  rainSumSpan.innerHTML = `${(Math.round(data.rainSum * 10) / 10).toFixed(
+  rainSumSpan.textContent = `${(Math.round(data.rainSum * 10) / 10).toFixed(
     1
   )} mm`;
 
@@ -242,7 +227,7 @@ async function setMeteo() {
     const snowDiv = document.getElementById("snowDiv");
     snowDiv.style.visibility = "visible";
     const snowSumSpan = document.getElementById("snowSum");
-    snowSumSpan.innerHTML = `${(Math.round(data.snowSum * 10) / 10).toFixed(
+    snowSumSpan.textContent = `${(Math.round(data.snowSum * 10) / 10).toFixed(
       1
     )} mm`;
   } else {
@@ -252,62 +237,39 @@ async function setMeteo() {
 
   const sunrise = moment(data.sunrise);
   const sunset = moment(data.sunset);
-  document.getElementById("sunrise").innerHTML = sunrise.format("HH:mm");
-  document.getElementById("sunset").innerHTML = sunset.format("HH:mm");
+  document.getElementById("sunrise").textContent = sunrise.format("HH:mm");
+  document.getElementById("sunset").textContent = sunset.format("HH:mm");
 
   const isDay = moment().isAfter(sunrise) && moment().isBefore(sunset);
   const weather = mapCode(data.code, isDay);
 
   const weatherTextSpan = document.getElementById("weatherText");
-  weatherTextSpan.innerHTML = weather.text;
+  weatherTextSpan.textContent = weather.text;
 
   const weatherIcon = document.getElementById("weatherIcon");
   weatherIcon.src = `../public/SVG/${weather.icon}.svg`;
 
   document.documentElement.style.backgroundColor = weather.skyColor;
 
-  if (document.querySelector(".animation canvas")) {
-    if (
-      JSON.stringify({
-        cloudTexture: weather.cloudTexture,
-        rain: weather.rain,
-        skyColor: weather.skyColor,
-        cloudDensity: weather.cloudDensity,
-        dropTexture: weather.dropTexture,
-      }) === JSON.stringify(prevWeatherObj)
-    ) {
-      return;
-    }
-    document.querySelector(".animation canvas").remove();
-    new Rain({
+  const settings = {cloud: weather.cloudTexture, drop: weather.dropTexture || "drop",
+    rain: weather.rain, color: weather.skyColor, density: weather.cloudDensity};
+  const key = JSON.stringify(settings);
+  if (key === lastWeather) return;
+  lastWeather = key;
+  if (animation) animation.dispose();
+  animation = null;
+  try {
+    animation = new Rain({
       target: document.getElementById("animation"),
-      resources: {
-        cloud: `../public/${weather.cloudTexture}.png`,
-        drop: `../public/${weather.dropTexture}.png`,
-      },
-      rainCount: weather.rain,
-      skyColor: weather.skyColor,
-      cloudDensity: weather.cloudDensity,
+      resources: {cloud: "public/" + settings.cloud + ".png", drop: "public/" + settings.drop + ".png"},
+      rainCount: settings.rain,
+      skyColor: settings.color,
+      cloudDensity: settings.density
     });
-  } else {
-    new Rain({
-      target: document.getElementById("animation"),
-      resources: {
-        cloud: `../public/${weather.cloudTexture}.png`,
-        drop: `../public/${weather.dropTexture}.png`,
-      },
-      rainCount: weather.rain,
-      skyColor: weather.skyColor,
-      cloudDensity: weather.cloudDensity,
-    });
+  } catch (error) {
+    // The station readings and charts also work on TVs without WebGL.
+    console.warn("Weather animation unavailable", error);
   }
-  prevWeatherObj = {
-    cloudTexture: weather.cloudTexture,
-    rain: weather.rain,
-    skyColor: weather.skyColor,
-    cloudDensity: weather.cloudDensity,
-    dropTexture: weather.dropTexture,
-  };
 }
 
 function averageByInterval(times, values, intervalMinutes, windDirs = null) {
@@ -323,7 +285,7 @@ function averageByInterval(times, values, intervalMinutes, windDirs = null) {
       buckets[bucketTime] = { values: [], dirs: [] };
     }
     buckets[bucketTime].values.push(values[i]);
-    if (windDirs) {
+    if (windDirs && Number.isFinite(windDirs[i])) {
       buckets[bucketTime].dirs.push(windDirs[i]);
     }
   }
@@ -342,7 +304,7 @@ function averageByInterval(times, values, intervalMinutes, windDirs = null) {
     const avgVal = vals.reduce((sum, val) => sum + val, 0) / (vals.length || 1);
     averagedValues.push([key + intervalMs / 2, avgVal]);
 
-    if (windDirs) {
+    if (windDirs && dirs.length) {
       // Circular mean for wind direction
       let sinSum = 0;
       let cosSum = 0;
@@ -410,7 +372,7 @@ function averageByInterval(times, values, intervalMinutes, windDirs = null) {
         const [t1, d1] = afterDir;
         // Interpolate circularly
         let delta = ((d1 - d0 + 540) % 360) - 180;
-        const interp = (d0 + (delta * (t - t0)) / (t1 - t0) + 360) % 360;
+        const interp = t0 === t1 ? d0 : (d0 + (delta * (t - t0)) / (t1 - t0) + 360) % 360;
         resultDirs.push(interp);
       } else {
         resultDirs.push(null);
@@ -429,34 +391,28 @@ function absoluteHumidity(T, RH) {
         (273.15 + T);
 }
 
-async function setGraph() {
-  const data = await getGraph();
-  document.getElementById("tempMin").innerHTML = `${(
-    Math.round(Math.min(...data.temp.values) * 10) / 10
-  ).toFixed(1)} °C`;
-  document.getElementById("tempMax").innerHTML = `${(
-    Math.round(Math.max(...data.temp.values) * 10) / 10
-  ).toFixed(1)} °C`;
+function showReading(id, value, precision, unit, roundFirst = true) {
+  let text = "N/A";
+  if (Number.isFinite(value)) {
+    const scale = Math.pow(10, precision);
+    const rounded = roundFirst ? Math.round(value * scale) / scale : value;
+    text = rounded.toFixed(precision) + " " + unit;
+  }
+  document.getElementById(id).textContent = text;
+}
 
-  document.getElementById("humiAbs").innerHTML = `${
-    absoluteHumidity(data.temp.values[data.temp.values.length - 1], 
-      data.humi.values[data.humi.values.length - 1]
-    ).toFixed(1)} g/m³`;
-
-  document.getElementById("humiCurrent").innerHTML = `${data.humi.values[
-    data.humi.values.length - 1
-  ].toFixed(1)} %`;
-  document.getElementById("humiMax").innerHTML = `${(
-    Math.round(Math.max(...data.humi.values) * 10) / 10
-  ).toFixed(1)} %`;
-
-
-  document.getElementById("rainCurrent").innerHTML = `${(
-    Math.round(data.rain.values[data.rain.values.length - 1] * 100) / 100
-  ).toFixed(2)} mm/h`;
-  document.getElementById("rainMax").innerHTML = `${(
-    Math.round(Math.max(...data.rain.values) * 100) / 100
-  ).toFixed(2)} mm/h`;
+function renderGraph(data) {
+  const temps = data.temp.values;
+  const humidity = data.humi.values;
+  const rain = data.rain.values;
+  const wind = data.windSpeed.values;
+  showReading("tempMin", Math.min.apply(null, temps), 1, "°C");
+  showReading("tempMax", Math.max.apply(null, temps), 1, "°C");
+  showReading("humiAbs", absoluteHumidity(temps[temps.length - 1], humidity[humidity.length - 1]), 1, "g/m³", false);
+  showReading("humiCurrent", humidity[humidity.length - 1], 1, "%", false);
+  showReading("humiMax", Math.max.apply(null, humidity), 1, "%");
+  showReading("rainCurrent", rain[rain.length - 1], 2, "mm/h");
+  showReading("rainMax", Math.max.apply(null, rain), 2, "mm/h");
 
   const windAvg = averageByInterval(
     data.windSpeed.time,
@@ -465,12 +421,8 @@ async function setGraph() {
     data.windSpeed.windDir
   );
 
-  document.getElementById("windCurrent").innerHTML = `${data.windSpeed.values[
-    data.windSpeed.values.length - 1
-  ].toFixed(1)} m/s`;
-  document.getElementById("windMax").innerHTML = `${Math.max(
-    ...data.windSpeed.values
-  ).toFixed(1)} m/s`;
+  showReading("windCurrent", wind[wind.length - 1], 1, "m/s", false);
+  showReading("windMax", Math.max.apply(null, wind), 1, "m/s", false);
 
   var arrowData = [];
   var arrowRotations = [];
@@ -479,10 +431,10 @@ async function setGraph() {
 
   for (var i = 0; i < windAvg.times.length; i++) {
     var t = new Date(windAvg.times[i]);
-    const contidion = isMobile
+    const showArrow = isMobile
       ? t.getMinutes() === 0 && t.getHours() % 2 === 0
       : t.getMinutes() === 0;
-    if (contidion) {
+    if (showArrow && Number.isFinite(windAvg.windDirs[i])) {
       var v = windAvg.values[i];
       var d = windAvg.windDirs[i];
       arrowData.push([t, v]);
@@ -531,32 +483,9 @@ async function setGraph() {
 function setTimeDate() {
   const now = moment();
   const dateDiv = document.getElementById("date");
-  dateDiv.innerHTML = now.format("DD.MM.YYYY");
+  dateDiv.textContent = now.format("DD.MM.YYYY");
   const timeDiv = document.getElementById("time");
-  timeDiv.innerHTML = now.format("HH:mm:ss");
-}
-
-function createChart(id, data, labels, options, pointStyle = false) {
-  let ctx = document.getElementById(id).getContext("2d");
-  return new Chart(ctx, {
-    type: "line",
-    data: {
-      labels: labels.map((l) => {
-        return moment(l);
-      }),
-      datasets: [
-        {
-          backgroundColor: "rgba(0, 0, 0, 0)",
-          borderColor: "#ffffff",
-          borderWidth: 3,
-          data: data,
-          pointBorderColor: "rgba(0, 0, 0, 0)",
-          pointStyle: pointStyle,
-        },
-      ],
-    },
-    options: options,
-  });
+  timeDiv.textContent = now.format("HH:mm:ss");
 }
 
 let prevBoundingRect = null;
@@ -583,15 +512,10 @@ function handleChartResize() {
     // Update previous rect (whether it's first resize or not)
     prevBoundingRect = rect;
 
-    // Proper redraw
-    if (tempChart) {
-      tempChart.dispose();
-      humiChart.dispose();
-      rainChart.dispose();
-      windChart.dispose();
+    if (lastGraph) {
+      [tempChart, humiChart, rainChart, windChart].forEach(chart => chart.resize());
+      renderGraph(lastGraph);
     }
-
-    setGraph();
   }, 150);
 }
 
@@ -662,35 +586,35 @@ function adjustQrSquare() {
   qrCol.style.height = rowHeight + "px";
 }
 
-async function init() {
-  setTimeDate();
-  
-  window.addEventListener("resize", () => {
-    resizeToAspect();
-    adjustQrSquare();
-    handleChartResize();
-  });
-
-  window.addEventListener("load", () => {
-    resizeToAspect();
-    adjustQrSquare();
-  });
-
-  setTimeout(async () => {
-    await setMeteo();
-    await setGraph();
-    const loadingDiv = document.querySelector("#loading");
-    loadingDiv.style.display = "none";
-  }, 150);
-
-  setInterval(() => {
-    setMeteo();
-    setGraph();
-  }, 15000);
-
-  setInterval(() => {
-    setTimeDate();
-  }, 1000);
+let refreshing = false;
+async function refreshWeather() {
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    const [current, graph] = await Promise.all([
+      fetchWeather("/api/meteo"), fetchWeather("/api/graph")
+    ]);
+    renderMeteo(current);
+    renderGraph(graph);
+    lastGraph = graph;
+    document.getElementById("loading").style.display = "none";
+  } catch (error) {
+    console.warn("Weather refresh failed", error);
+  } finally {
+    refreshing = false;
+  }
 }
 
-init();
+setTimeDate();
+window.addEventListener("load", () => {
+  resizeToAspect();
+  adjustQrSquare();
+});
+window.addEventListener("resize", () => {
+  resizeToAspect();
+  adjustQrSquare();
+  handleChartResize();
+});
+setTimeout(refreshWeather, 150);
+setInterval(refreshWeather, 15000);
+setInterval(setTimeDate, 1000);

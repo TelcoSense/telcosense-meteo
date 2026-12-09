@@ -78,7 +78,7 @@ const mapCode = (code, isDay) => {
         icon: isDay ? "RAIN" : "RAIN0",
         skyColor: isDay ? "#295589" : "#142942",
         cloudDensity: 40000,
-        cloudTexture: isDay ? "cloud" : "cloud",
+        cloudTexture: "cloud",
         dropTexture: "drop",
       };
     case 61:
@@ -100,7 +100,7 @@ const mapCode = (code, isDay) => {
         icon: isDay ? "SHOWER" : "SHOWER0",
         skyColor: isDay ? "#1b395b" : "#12263D",
         cloudDensity: 20000,
-        cloudTexture: isDay ? "cloud" : "cloud",
+        cloudTexture: "cloud",
         dropTexture: "drop",
       };
     case 60:
@@ -112,7 +112,7 @@ const mapCode = (code, isDay) => {
         icon: isDay ? "SHOWER" : "SHOWER0",
         skyColor: isDay ? "#1b395b" : "#12263D",
         cloudDensity: 20000,
-        cloudTexture: isDay ? "cloud" : "cloud",
+        cloudTexture: "cloud",
         dropTexture: "drop",
       };
     case 63:
@@ -124,7 +124,7 @@ const mapCode = (code, isDay) => {
         icon: isDay ? "SHOWER" : "SHOWER0",
         skyColor: isDay ? "#142b44" : "#102338",
         cloudDensity: 20000,
-        cloudTexture: isDay ? "cloud" : "cloud",
+        cloudTexture: "cloud",
         dropTexture: "drop",
       };
     case 24:
@@ -184,7 +184,7 @@ const mapCode = (code, isDay) => {
         icon: isDay ? "SLEET" : "SLEET0",
         skyColor: isDay ? "#1b395b" : "#12263D",
         cloudDensity: 20000,
-        cloudTexture: isDay ? "cloud" : "cloud",
+        cloudTexture: "cloud",
         dropTexture: "drop",
       };
     case 54:
@@ -207,7 +207,7 @@ const mapCode = (code, isDay) => {
         icon: isDay ? "SLEET" : "SLEET0",
         skyColor: isDay ? "#1b395b" : "#12263D",
         cloudDensity: 20000,
-        cloudTexture: isDay ? "cloud" : "cloud",
+        cloudTexture: "cloud",
         dropTexture: "drop",
       };
     default:

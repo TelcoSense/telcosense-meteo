@@ -17,38 +17,24 @@ class Rain {
       drop: 0xffeeee,
       ambientLight: 0xffffff,
       directionalLight: 0xffeedd,
-      pointLight1: 0x04267e,
-      pointLight2: 0x7488fe,
     };
     this.cloudParticles = [];
     this.rainCount = rainCount;
-    this.scene = null;
-    this.camera = null;
-    this.rain = null;
-    this.rainGeometry = null;
-    this.cloud = null;
-    this.ambientLight = null;
-    this.directionalLight = null;
-    this.pointLight = null;
-    this.pointLight1 = null;
-    this.pointLight2 = null;
-    this.renderer = null;
-    this.lightningTimer = null;
+
+
     this.cloudDensity = cloudDensity;
     this.init();
   }
 
   init() {
-    this.initRainCount(this.rainCount);
     this.initScene();
     this.initCamera();
+    this.initRenderer();
     this.initLoader();
     this.initAmbientLight();
     this.initDirectionalLight();
-    this.initpointLight();
     this.initRain();
     this.initCloud();
-    this.initRenderer();
     this.appendDom();
     this.animate();
 
@@ -63,10 +49,6 @@ class Rain {
     this.renderer.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-  }
-
-  initRainCount(rainCount) {
-    this.rainCount = rainCount;
   }
 
   initScene() {
@@ -104,24 +86,11 @@ class Rain {
     this.scene.add(this.directionalLight);
   }
 
-  initpointLight() {
-    this.pointLight1 = new THREE.PointLight(this.color.pointLight1, 30, 500, 2);
-    this.pointLight2 = new THREE.PointLight(
-      this.color.pointLight2,
-      20,
-      500,
-      1.5
-    );
-    this.pointLight = this.pointLight1;
-    // this.scene.add(this.pointLight1);
-    // this.scene.add(this.pointLight2);
-  }
-
   initRain() {
-    const rainMeterial = this.getRainMeterial();
+    const rainMaterial = this.getRainMaterial();
     const rainGeometry = this.getRainGeometry();
 
-    this.rain = new THREE.Points(rainGeometry, rainMeterial);
+    this.rain = new THREE.Points(rainGeometry, rainMaterial);
     this.rainGeometry = rainGeometry;
     this.scene.add(this.rain);
   }
@@ -144,7 +113,7 @@ class Rain {
     return rainGeometry;
   }
 
-  getRainMeterial() {
+  getRainMaterial() {
     const {
       resources: { drop },
       color,
@@ -173,6 +142,8 @@ class Rain {
       transparent: true,
     });
 
+    this.cloudGeometry = cloudGeometry;
+    this.cloudMaterial = cloudMaterial;
     for (let i = 0; i < cloudLength; i++) {
       const cloud = new THREE.Mesh(cloudGeometry, cloudMaterial);
 
@@ -200,7 +171,9 @@ class Rain {
       size: { width, height },
     } = this;
 
-    this.renderer = new THREE.WebGLRenderer();
+    // Some M56 drivers advertise WebGL 2 but cannot link the weather shaders.
+    const legacy = /(?:Chrome|Chromium)\/56\./.test(navigator.userAgent);
+    this.renderer = legacy ? new THREE.WebGL1Renderer() : new THREE.WebGLRenderer();
     this.renderer.setClearColor(color);
     this.renderer.setSize(width, height);
   }
@@ -209,42 +182,30 @@ class Rain {
     this.target.appendChild(this.renderer.domElement);
   }
 
-  changePointLight(isShining) {
-    const { pointLight1, pointLight2 } = this;
-    let random = Math.random();
-
-    if (isShining) {
-      this.pointLight = pointLight1;
-      random = 1;
-    }
-
-    if (random > 0.95) {
-      if (random > 0.98 && this.pointLight === pointLight1) {
-        this.pointLight = pointLight2;
-        pointLight1.power = 0;
-      } else {
-        this.pointLight = pointLight1;
-        pointLight2.power = 0;
-      }
-    }
+  dispose() {
+    cancelAnimationFrame(this.frame);
+    window.removeEventListener("resize", this.updateSize);
+    this.rain.geometry.dispose();
+    this.rain.material.map.dispose();
+    this.rain.material.dispose();
+    this.cloudGeometry.dispose();
+    this.cloudMaterial.map.dispose();
+    this.cloudMaterial.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
   }
 
   animate() {
     const {
-      // size: { width, height },
+
       cloudParticles,
       rainGeometry,
-      // pointLight,
+
       renderer,
       scene,
       camera,
     } = this;
-    // const isLightning = !!this.lightningTimer;
-
-    // if (!isLightning) {
-    //   this.changePointLight();
-    // }
-
     cloudParticles.forEach((v) => {
       v.position.x -= 0.1;
       if (v.position.x < -700) {
@@ -271,18 +232,8 @@ class Rain {
       }
     });
 
-    // if (isLightning || Math.random() > 0.8) {
-    //   if (isLightning || pointLight.power < 100) {
-    //     pointLight.position.set(
-    //       Math.random() * width - width / 2,
-    //       Math.random() * height,
-    //       0
-    //     );
-    //   }
-    //   pointLight.power = Math.random() * 500 + (isLightning ? 100 : 50);
-    // }
     renderer.render(scene, camera);
-    requestAnimationFrame(() => {
+    this.frame = requestAnimationFrame(() => {
       this.animate();
     });
   }

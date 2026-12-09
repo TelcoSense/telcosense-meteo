@@ -1,0 +1,17 @@
+name: meteo-tv-check
+services:
+  browser:
+    image: selenium/standalone-chrome:3.1.0@sha256:647dbe6c10a1b634ebe62f02bcba809f6c2d7ec1819d06f38dace47f419f735c
+    shm_size: 1gb
+  check:
+    build: ..
+    depends_on:
+      - browser
+    volumes:
+      - .:/checks:ro
+    environment:
+      PYTHONPATH: /app
+    command: ["python", "/checks/tv_smoke.py"]
+networks:
+  default:
+    internal: true
