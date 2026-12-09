@@ -87,17 +87,22 @@ def check():
             host = socket.gethostbyname(socket.gethostname())
             driver(path + "/url", {"url": f"http://{host}:{http.server_port}/"})
             assert "Chrome/56." in js("return navigator.userAgent")
-            wait_for("document.getElementById('stationDetail').hidden === false")
-            assert js("return getComputedStyle(document.querySelector('.outer')).visibility === 'hidden'")
-            assert fixture.graph_requests == 0
+            offline = "document.getElementById('weatherText').textContent === 'Live readings unavailable'"
+            live = "!document.body.classList.contains('station-offline')"
+            wait_for(offline)
+            assert js("return getComputedStyle(document.querySelector('.outer')).visibility === 'visible'")
+            assert js("return document.getElementById('time').textContent.length > 0")
+            wait_for("document.getElementById('historyStatus').textContent === "
+                     "'Chart history is temporarily unavailable.'")
             fixture.available = True
-            wait_for("document.getElementById('loading').style.display === 'none'", attempts=200)
+            wait_for(live, attempts=200)
             assert js("return document.getElementById('temp').textContent.trim()") == "7.5 °C"
             wait_for("document.getElementById('historyStatus').textContent === "
                      "'Chart history is temporarily unavailable.'")
             fixture.history_available = True
             js("refreshWeather()")
             wait_for("document.querySelectorAll('.flex-cell canvas').length === 4")
+            requests_after_history_loaded = fixture.graph_requests
             assert js("return document.querySelector('img[alt*=QR]').naturalWidth") == 444
             assert js("return !!document.querySelector('#animation canvas')")
             js("window.firstCanvas = document.querySelector('#animation canvas')")
@@ -107,15 +112,16 @@ def check():
             wait_for("document.getElementById('weatherText').textContent === 'Clear'")
             assert js("return !document.body.contains(window.firstCanvas)")
             assert js("return document.getElementById('dewPoint').textContent") == "N/A"
-            assert fixture.graph_requests == 2
+            assert fixture.graph_requests == requests_after_history_loaded
             fixture.available = False
             js("refreshWeather()")
-            wait_for("document.body.classList.contains('station-offline')")
+            wait_for(offline)
+            assert js("return document.getElementById('press').textContent") == "N/A"
+            assert js("return !document.getElementById('historyCharts').hidden")
             assert js("return !document.querySelector('#animation canvas')")
             fixture.available = True
             js("refreshWeather()")
-            wait_for("document.getElementById('loading').style.display === 'none' && "
-                     "!document.getElementById('historyCharts').hidden")
+            wait_for(live)
             # Compare painted tick bounds with a fresh canvas using the loaded local font.
             check_axes = """
                 var ctx = document.createElement('canvas').getContext('2d');
@@ -142,8 +148,8 @@ def check():
             # An iframe gives Chrome 56 exact mobile viewports below its minimum window width.
             js("window.phone = document.createElement('iframe'); phone.style.border = '0';"
                "phone.style.width = '320px'; phone.src = '/'; document.body.appendChild(phone)")
-            wait_for("phone.contentDocument.querySelector('#loading') && "
-                     "phone.contentDocument.querySelector('#loading').style.display === 'none' && "
+            wait_for("phone.contentDocument.querySelector('#historyCharts') && "
+                     "!phone.contentDocument.body.classList.contains('station-offline') && "
                      "!phone.contentDocument.getElementById('historyCharts').hidden")
             for width in (320, 360, 390, 430):
                 js(f"phone.style.width = '{width}px'")
@@ -151,6 +157,11 @@ def check():
                          "phone.contentDocument.getElementById('tempChart')).getWidth() === "
                          "phone.contentDocument.getElementById('tempChart').clientWidth")
                 assert js("return phone.contentWindow.Function(" + json.dumps(check_axes) + ")()"), width
+            fixture.available = False
+            js("phone.contentWindow.refreshWeather()")
+            wait_for("phone.contentDocument.getElementById('weatherText').textContent === "
+                     "'Live readings unavailable'")
+            assert js("return !phone.contentDocument.getElementById('historyCharts').hidden")
             errors = [log for log in driver(path + "/log", {"type": "browser"})["value"]
                       if log["level"] == "SEVERE" and not (
                           "/api/" in log["message"] and "503" in log["message"])]

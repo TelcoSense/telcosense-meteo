@@ -592,8 +592,7 @@ async function refreshHistory() {
   if (fetchingGraph || Date.now() < nextGraphAt) return;
   fetchingGraph = true;
   try {
-    const graph = await fetchWeather("/api/graph");
-    if (document.body.classList.contains("station-offline")) return;
+    const [graph] = await Promise.all([fetchWeather("/api/graph"), chartFontsReady]);
     if (Object.keys(graph).some(key => graph[key].values.length)) {
       historyStatus("");
       renderGraph(graph);
@@ -614,23 +613,24 @@ async function refreshHistory() {
 async function refreshWeather() {
   if (refreshing) return;
   refreshing = true;
+  refreshHistory();
   try {
     const [current] = await Promise.all([fetchWeather("/api/meteo"), chartFontsReady]);
     document.body.classList.remove("station-offline");
     renderMeteo(current);
-    document.getElementById("loading").style.display = "none";
-    refreshHistory();
   } catch (error) {
     document.body.classList.add("station-offline");
-    document.getElementById("stationStatus").textContent = "Live readings temporarily unavailable";
-    document.getElementById("stationDetail").hidden = false;
-    document.getElementById("loading").style.display = "flex";
+    const condition = document.getElementById("weatherText");
+    if (condition.textContent !== "Live readings unavailable") {
+      condition.textContent = "Live readings unavailable";
+    }
+    ["temp", "feelsLike", "dewPoint", "rainSum", "press", "visib"].forEach(id => {
+      document.getElementById(id).textContent = "N/A";
+    });
+    document.documentElement.style.removeProperty("background-color");
     if (animation) animation.dispose();
     animation = null;
     lastWeather = null;
-    lastGraph = null;
-    nextGraphAt = 0;
-    historyStatus("Loading chart history…");
   } finally {
     refreshing = false;
   }
