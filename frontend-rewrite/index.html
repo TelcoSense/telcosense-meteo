@@ -15,7 +15,7 @@
     <script src="vendor/moment-2.30.1.min.js"></script>
     <script src="vendor/echarts-5.4.3.min.js"></script>
   </head>
-  <body>
+  <body class="station-offline">
     <div class="outer">
       <div class="container">
         <div class="row row-1">
@@ -159,7 +159,8 @@
             </div>
           </div>
           <div class="col col-1-2">
-            <div class="flex-4x2">
+            <p id="historyStatus" role="status">Loading chart history…</p>
+            <div class="flex-4x2" id="historyCharts" hidden>
               <div class="flex-row">
                 <div class="flex-cell">
                   <div class="right-section-row-left-top">
@@ -330,13 +331,15 @@
             </div>
           </div>
           <div class="col col-2-2">
-            <img src="public/SVG/qr.svg" />
+            <img src="public/SVG/telcosense-qr.svg" alt="QR code for telcosense.cz" />
           </div>
         </div>
       </div>
     </div>
-    <div id="loading" class="loading">
-      <span class="loading-span">Loading...</span>
+    <div id="loading" class="loading" role="status" aria-live="polite">
+      <p class="station-name">Technická 12 weather station</p>
+      <h1 id="stationStatus">Loading weather</h1>
+      <p id="stationDetail" hidden>The dashboard will return when fresh readings are available.</p>
     </div>
 
     <div id="animation" class="animation"></div>

@@ -1,6 +1,6 @@
 import unittest
 from datetime import UTC, date, datetime
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from influxdb_client.client.flux_table import FluxRecord
 from urllib3.exceptions import HTTPError
@@ -53,9 +53,31 @@ class WeatherTests(unittest.TestCase):
 
     def test_empty_bucket_and_unavailable_database(self):
         self.api.query_stream.return_value = []
-        self.assertEqual(self.client.get("/api/meteo").json["snowSum"], 0)
+        self.assertEqual(self.client.get("/api/meteo").status_code, 503)
+        self.assertEqual(self.api.query_stream.call_count, 1)
+        self.assertIn("range(start: -5m)", self.api.query_stream.call_args.args[0])
         self.api.query_stream.side_effect = HTTPError("upstream unavailable")
+        self.assertEqual(self.client.get("/api/meteo").status_code, 503)
         self.assertEqual(self.client.get("/api/graph").status_code, 503)
         self.assertEqual(self.client.get("/.env").status_code, 404)
         with self.client.get("/") as page:
             self.assertIn(b"TelcoSense Meteo", page.data)
+
+    def test_partial_readings_preserve_real_zero(self):
+        self.api.query_stream.side_effect = [[record("pwd_pw_code", 0, 0)],
+                                            [record("temp", 0, 0)], [], []]
+        self.assertEqual(self.client.get("/api/meteo").status_code, 503)
+        data = self.client.get("/api/meteo").json
+        self.assertEqual(data["temp"], 0)
+        for field in ("humi", "code", "rainSum", "snowSum"):
+            self.assertIsNone(data[field])
+
+    def test_graph_cache_is_shared_and_expires(self):
+        self.api.query_stream.side_effect = [[record("temp", 3, 0)], [record("temp", 4, 1)]]
+        with patch("backend.app.monotonic", return_value=100) as clock:
+            for now in (100, 159):
+                clock.return_value = now
+                self.assertEqual(self.client.get("/api/graph").json["temp"]["values"], [3])
+            clock.return_value = 160
+            self.assertEqual(self.client.get("/api/graph").json["temp"]["values"], [4])
+        self.assertEqual(self.api.query_stream.call_count, 2)

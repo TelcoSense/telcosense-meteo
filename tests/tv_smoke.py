@@ -7,22 +7,30 @@ from threading import Thread
 from urllib.request import Request, urlopen
 
 from flask import request
+from urllib3.exceptions import HTTPError
 from werkzeug.serving import make_server
 
 from backend.app import create_app
 
 
 class StationFixture:
+    available = False
+    history_available = False
+    humidity = 65
     code = 61
     graph_requests = 0
 
     def current(self):
-        return dict(temp=7.5, humi=65, press=990.5, visib=800, windSpeed=2.3,
+        if not self.available:
+            return None
+        return dict(temp=7.5, humi=self.humidity, press=990.5, visib=800, windSpeed=2.3,
                     rain=1, rainSum=5, snowSum=0, code=self.code,
                     sunrise="2026-12-09T06:36:32Z", sunset="2026-12-09T14:55:38Z")
 
     def graph(self):
         self.graph_requests += 1
+        if not self.history_available:
+            raise HTTPError("fixture history unavailable")
         start = datetime(2026, 12, 8, 18, 7, tzinfo=UTC)
         times = [(start + timedelta(minutes=5 * i)).isoformat() for i in range(145)]
         series = {"time": times, "values": [2 + i / 100 for i in range(len(times))]}
@@ -68,8 +76,8 @@ def check():
         def js(script):
             return driver(path + "/execute", {"script": script, "args": []})["value"]
 
-        def wait_for(expression):
-            for _ in range(100):
+        def wait_for(expression, attempts=100):
+            for _ in range(attempts):
                 if js("return " + expression):
                     return
                 time.sleep(0.1)
@@ -79,16 +87,35 @@ def check():
             host = socket.gethostbyname(socket.gethostname())
             driver(path + "/url", {"url": f"http://{host}:{http.server_port}/"})
             assert "Chrome/56." in js("return navigator.userAgent")
-            wait_for("document.getElementById('loading').style.display === 'none'")
-            assert js("return document.getElementById('temp').textContent.trim()") == "7.5  °C"
-            assert js("return document.querySelectorAll('.flex-cell canvas').length") == 4
+            wait_for("document.getElementById('stationDetail').hidden === false")
+            assert js("return getComputedStyle(document.querySelector('.outer')).visibility === 'hidden'")
+            assert fixture.graph_requests == 0
+            fixture.available = True
+            wait_for("document.getElementById('loading').style.display === 'none'", attempts=200)
+            assert js("return document.getElementById('temp').textContent.trim()") == "7.5 °C"
+            wait_for("document.getElementById('historyStatus').textContent === "
+                     "'Chart history is temporarily unavailable.'")
+            fixture.history_available = True
+            js("refreshWeather()")
+            wait_for("document.querySelectorAll('.flex-cell canvas').length === 4")
+            assert js("return document.querySelector('img[alt*=QR]').naturalWidth") == 444
             assert js("return !!document.querySelector('#animation canvas')")
             js("window.firstCanvas = document.querySelector('#animation canvas')")
             fixture.code = 0
+            fixture.humidity = 0
             js("refreshWeather()")
             wait_for("document.getElementById('weatherText').textContent === 'Clear'")
             assert js("return !document.body.contains(window.firstCanvas)")
-            assert fixture.graph_requests >= 2
+            assert js("return document.getElementById('dewPoint').textContent") == "N/A"
+            assert fixture.graph_requests == 2
+            fixture.available = False
+            js("refreshWeather()")
+            wait_for("document.body.classList.contains('station-offline')")
+            assert js("return !document.querySelector('#animation canvas')")
+            fixture.available = True
+            js("refreshWeather()")
+            wait_for("document.getElementById('loading').style.display === 'none' && "
+                     "!document.getElementById('historyCharts').hidden")
             # Compare painted tick bounds with a fresh canvas using the loaded local font.
             check_axes = """
                 var ctx = document.createElement('canvas').getContext('2d');
@@ -116,7 +143,8 @@ def check():
             js("window.phone = document.createElement('iframe'); phone.style.border = '0';"
                "phone.style.width = '320px'; phone.src = '/'; document.body.appendChild(phone)")
             wait_for("phone.contentDocument.querySelector('#loading') && "
-                     "phone.contentDocument.querySelector('#loading').style.display === 'none'")
+                     "phone.contentDocument.querySelector('#loading').style.display === 'none' && "
+                     "!phone.contentDocument.getElementById('historyCharts').hidden")
             for width in (320, 360, 390, 430):
                 js(f"phone.style.width = '{width}px'")
                 wait_for("phone.contentWindow.echarts.getInstanceByDom("
@@ -124,7 +152,8 @@ def check():
                          "phone.contentDocument.getElementById('tempChart').clientWidth")
                 assert js("return phone.contentWindow.Function(" + json.dumps(check_axes) + ")()"), width
             errors = [log for log in driver(path + "/log", {"type": "browser"})["value"]
-                      if log["level"] == "SEVERE"]
+                      if log["level"] == "SEVERE" and not (
+                          "/api/" in log["message"] and "503" in log["message"])]
             assert not errors, errors[:3]
             print("Chrome 56 rendered current conditions, four charts and a changing weather animation.")
         finally:

@@ -1,5 +1,7 @@
 import os
 from pathlib import Path
+from threading import Lock
+from time import monotonic
 
 from flask import Flask, jsonify, request
 from influxdb_client import InfluxDBClient
@@ -14,6 +16,9 @@ FRONTEND = Path(__file__).resolve().parents[1] / "frontend-rewrite"
 
 def create_app(weather):
     app = Flask(__name__, static_folder=str(FRONTEND), static_url_path="")
+    graph_lock = Lock()
+    graph_payload = None
+    graph_expires = 0
 
     @app.get("/")
     def dashboard():
@@ -35,11 +40,19 @@ def create_app(weather):
 
     @app.get("/api/meteo")
     def current():
-        return jsonify(weather.current())
+        readings = weather.current()
+        if readings is None:
+            return jsonify(error="No recent station readings"), 503
+        return jsonify(readings)
 
     @app.get("/api/graph")
     def graph():
-        return jsonify(weather.graph())
+        nonlocal graph_payload, graph_expires
+        with graph_lock:
+            if graph_payload is None or monotonic() >= graph_expires:
+                graph_payload = app.json.dumps(weather.graph())
+                graph_expires = monotonic() + 60
+            return app.response_class(graph_payload, mimetype="application/json")
 
     return app
 

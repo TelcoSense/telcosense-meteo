@@ -34,10 +34,13 @@ class Weather:
                 yield record.get_field(), record.values.get("_time"), value
 
     def current(self):
-        result = dict.fromkeys(CURRENT_FIELDS.values(), 0)
+        result = dict.fromkeys(CURRENT_FIELDS.values())
         for field, _, value in self.records("5m", CURRENT_FIELDS, "|> last()"):
             result[CURRENT_FIELDS[field]] = value
-        result["rainSum"] = 0
+        if not any(value is not None for key, value in result.items() if key != "code"):
+            return None
+
+        result["rainSum"] = None
         for _, _, value in self.records("24h", ["rain"], "|> sum()"):
             result["rainSum"] = value
 
@@ -47,8 +50,10 @@ class Weather:
                 first = timestamp, value
             if last is None or timestamp >= last[0]:
                 last = timestamp, value
-        snow = last[1] - first[1] if first else 0
-        result["snowSum"] = snow + 999 if snow < 0 else snow
+        result["snowSum"] = None
+        if first:
+            snow = last[1] - first[1]
+            result["snowSum"] = snow + 999 if snow < 0 else snow
         result["sunrise"], result["sunset"] = sun_times(datetime.now(STATION_ZONE).date())
         return result
 

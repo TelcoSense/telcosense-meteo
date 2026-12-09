@@ -12,10 +12,20 @@ const ARROW_SVG_URL =
       "</g></svg>"
   );
 
-async function fetchWeather(path) {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error("Weather request failed: " + response.status);
-  return response.json();
+function fetchWeather(path) {
+  // XHR supports request timeouts on the TV's Chromium 56.
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("GET", path);
+    request.responseType = "json";
+    request.timeout = 12000;
+    request.onload = () => {
+      if (request.status === 200 && request.response) resolve(request.response);
+      else reject(new Error("Weather request failed: " + request.status));
+    };
+    request.onerror = request.ontimeout = () => reject(new Error("Station connection unavailable"));
+    request.send();
+  });
 }
 
 function createEChart(
@@ -28,6 +38,9 @@ function createEChart(
 ) {
   const container = document.getElementById(containerId);
   const chart = echarts.getInstanceByDom(container) || echarts.init(container);
+  if (chart.getWidth() !== container.clientWidth || chart.getHeight() !== container.clientHeight) {
+    chart.resize();
+  }
   const u =
     parseFloat(
       getComputedStyle(document.querySelector(".container")).getPropertyValue(
@@ -191,54 +204,21 @@ function createEChart(
 }
 
 function renderMeteo(data) {
-  const tempSpan = document.getElementById("temp");
-  const pressSpan = document.getElementById("press");
-  const visibSpan = document.getElementById("visib");
-
-  tempSpan.textContent = `${(Math.round(data.temp * 10) / 10).toFixed(1)}  °C`;
-  pressSpan.textContent = `${(Math.round(data.press * 10) / 10).toFixed(1)} hPa`;
-  visibSpan.textContent = `${data.visib} m`;
-
-  const feelsLikeSpan = document.getElementById("feelsLike");
-  const dewPointSpan = document.getElementById("dewPoint");
-
-  const feelsLike =
-    data.temp +
-    0.33 *
-      ((data.humi / 100) *
-        6.105 *
-        Math.exp((17.27 * data.temp) / (237.7 + data.temp))) -
-    0.7 * data.windSpeed -
-    4.0;
-  feelsLikeSpan.textContent = `${(Math.round(feelsLike * 10) / 10).toFixed(
-    1
-  )}  °C`;
-
-  const dewPoint =
-    (243.04 *
-      (Math.log(data.humi / 100) +
-        (17.625 * data.temp) / (243.04 + data.temp))) /
-    (17.625 -
-      Math.log(data.humi / 100) -
-      (17.625 * data.temp) / (243.04 + data.temp));
-  dewPointSpan.textContent = `${(Math.round(dewPoint * 10) / 10).toFixed(1)}  °C`;
-
-  const rainSumSpan = document.getElementById("rainSum");
-  rainSumSpan.textContent = `${(Math.round(data.rainSum * 10) / 10).toFixed(
-    1
-  )} mm`;
-
-  if ((Math.round(data.temp * 10) / 10).toFixed(1) < 3) {
-    const snowDiv = document.getElementById("snowDiv");
-    snowDiv.style.visibility = "visible";
-    const snowSumSpan = document.getElementById("snowSum");
-    snowSumSpan.textContent = `${(Math.round(data.snowSum * 10) / 10).toFixed(
-      1
-    )} mm`;
-  } else {
-    const snowDiv = document.getElementById("snowDiv");
-    snowDiv.style.visibility = "hidden";
-  }
+  const {temp, press, visib, humi, windSpeed} = data;
+  showReading("temp", temp, 1, "°C");
+  showReading("press", press, 1, "hPa");
+  document.getElementById("visib").textContent = Number.isFinite(visib) ? visib + " m" : "N/A";
+  const vapor = Number.isFinite(humi) && Number.isFinite(temp)
+    ? (humi / 100) * 6.105 * Math.exp(17.27 * temp / (237.7 + temp)) : NaN;
+  const feelsLike = Number.isFinite(windSpeed) ? temp + 0.33 * vapor - 0.7 * windSpeed - 4 : NaN;
+  showReading("feelsLike", feelsLike, 1, "°C");
+  const gamma = humi > 0 && Number.isFinite(temp)
+    ? Math.log(humi / 100) + 17.625 * temp / (243.04 + temp) : NaN;
+  showReading("dewPoint", 243.04 * gamma / (17.625 - gamma), 1, "°C");
+  showReading("rainSum", data.rainSum, 1, "mm");
+  document.getElementById("snowDiv").style.visibility =
+    Number.isFinite(temp) && Math.round(temp * 10) < 30 ? "visible" : "hidden";
+  showReading("snowSum", data.snowSum, 1, "mm");
 
   const sunrise = moment(data.sunrise);
   const sunset = moment(data.sunset);
@@ -598,19 +578,59 @@ const chartFontsReady = document.fonts ? Promise.all([
 ]).catch(error => console.warn("Dashboard font load failed", error)) : Promise.resolve();
 
 let refreshing = false;
+let fetchingGraph = false;
+let nextGraphAt = 0;
+
+function historyStatus(message) {
+  document.getElementById("historyCharts").hidden = !!message;
+  const status = document.getElementById("historyStatus");
+  status.hidden = !message;
+  status.textContent = message;
+}
+
+async function refreshHistory() {
+  if (fetchingGraph || Date.now() < nextGraphAt) return;
+  fetchingGraph = true;
+  try {
+    const graph = await fetchWeather("/api/graph");
+    if (document.body.classList.contains("station-offline")) return;
+    if (Object.keys(graph).some(key => graph[key].values.length)) {
+      historyStatus("");
+      renderGraph(graph);
+      lastGraph = graph;
+    } else {
+      lastGraph = null;
+      historyStatus("Chart history is temporarily unavailable.");
+    }
+    nextGraphAt = Date.now() + 60000;
+  } catch (error) {
+    lastGraph = null;
+    historyStatus("Chart history is temporarily unavailable.");
+  } finally {
+    fetchingGraph = false;
+  }
+}
+
 async function refreshWeather() {
   if (refreshing) return;
   refreshing = true;
   try {
-    const [current, graph] = await Promise.all([
-      fetchWeather("/api/meteo"), fetchWeather("/api/graph"), chartFontsReady
-    ]);
+    const [current] = await Promise.all([fetchWeather("/api/meteo"), chartFontsReady]);
+    document.body.classList.remove("station-offline");
     renderMeteo(current);
-    renderGraph(graph);
-    lastGraph = graph;
     document.getElementById("loading").style.display = "none";
+    refreshHistory();
   } catch (error) {
-    console.warn("Weather refresh failed", error);
+    document.body.classList.add("station-offline");
+    document.getElementById("stationStatus").textContent = "Live readings temporarily unavailable";
+    document.getElementById("stationDetail").hidden = false;
+    document.getElementById("loading").style.display = "flex";
+    if (animation) animation.dispose();
+    animation = null;
+    lastWeather = null;
+    lastGraph = null;
+    nextGraphAt = 0;
+    historyStatus("Loading chart history…");
   } finally {
     refreshing = false;
   }

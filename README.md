@@ -16,9 +16,13 @@ Set `METEO_INFLUX_URL` to an address reachable from the container, `METEO_INFLUX
 docker compose up -d --build --wait
 ```
 
-Open `http://127.0.0.1:8082` on the host. For a TV on the LAN, set `METEO_BIND_IP` in `.env` to the VM's LAN address and run the same Compose command. Open that address on port 8082 from the TV. Set `METEO_HTTP_PORT` to choose another host port.
+Open `http://127.0.0.1:8082` for a local preview. The production TV opens `https://meteo.telcosense.cz/`. Point the DNS record at the public reverse proxy and configure that host to serve HTTPS and forward all paths to the app. A proxy on the same VM can use the default upstream `http://127.0.0.1:8082`. For a proxy on another machine, bind `METEO_BIND_IP` to the VM's private address and allow the proxy to reach `METEO_HTTP_PORT` (default 8082).
 
-The dashboard reads current conditions from `GET /api/meteo` and chart history from `GET /api/graph`. Both paths also work directly for other clients. Compose checks whether the dashboard is served. A request to either API endpoint also exercises the InfluxDB connection.
+The TV loads the API, fonts and other assets through the same public address. The footer uses the branded QR asset from `telcosense-design/packages/assets/telcosense-qr.svg`, which links to `https://telcosense.cz`.
+
+The dashboard reads current conditions from `GET /api/meteo` and chart history from `GET /api/graph`. Both paths also work directly for other clients. Compose checks whether the dashboard is served. The current conditions endpoint checks the InfluxDB connection.
+
+The dashboard checks current readings every 15 seconds. When InfluxDB is unreachable or the station has no numeric observation other than a condition code in the last five minutes, the current endpoint returns HTTP 503. The TV displays a station status screen and resumes automatically. A missing individual reading displays as `N/A`. Chart history refreshes separately, with a shared 60-second cache per server process.
 
 ## Test
 
