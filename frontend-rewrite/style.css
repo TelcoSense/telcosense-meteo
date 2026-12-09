@@ -441,9 +441,33 @@ body {
 }
 
 [hidden] { display: none !important; }
-.station-offline .left-section-middle-weather,
-.station-offline .left-section-top-sun-time,
-.station-offline #snowDiv { display: none; }
+.station-status { display: none; }
+.station-offline { height: 100vh; overflow: hidden; }
+.station-offline .outer { visibility: hidden; }
+.station-offline .station-status {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #1f2937;
+  color: white;
+  text-align: center;
+  font: 400 calc(1rem + 0.6vw)/1.4 "Inter", sans-serif;
+}
+.station-status img {
+  width: 18rem;
+  max-width: 76vw;
+  height: auto;
+  margin-bottom: 1em;
+  filter: invert(1);
+}
 #historyStatus {
   height: 100%;
   min-height: 6em;

@@ -22,7 +22,7 @@ The dashboard loads the API, fonts and other assets through the same public addr
 
 The dashboard reads current conditions from `GET /api/meteo` and chart history from `GET /api/graph`. Both paths also work directly for other clients. Compose checks whether the dashboard is served. The current conditions endpoint checks the InfluxDB connection.
 
-The dashboard checks current readings every 15 seconds. When InfluxDB is unreachable or the station has no numeric observation other than a condition code in the last five minutes, the current endpoint returns HTTP 503. The conditions panel shows “Live readings unavailable” and resumes automatically. The clock, footer and available chart history stay visible. A missing individual reading displays as `N/A`. Chart history refreshes separately, with a shared 60-second cache per server process.
+The dashboard checks current readings every 15 seconds. When InfluxDB is unreachable or the station has no numeric observation other than a condition code in the last five minutes, the current endpoint returns HTTP 503. The site shows the TelcoSense wordmark and “Live readings are temporarily unavailable.” The dashboard returns automatically when fresh readings arrive. A missing individual reading displays as `N/A`. Chart history refreshes separately, with a shared 60-second cache per server process.
 
 ## Test
 

@@ -87,15 +87,20 @@ def check():
             host = socket.gethostbyname(socket.gethostname())
             driver(path + "/url", {"url": f"http://{host}:{http.server_port}/"})
             assert "Chrome/56." in js("return navigator.userAgent")
-            offline = "document.getElementById('weatherText').textContent === 'Live readings unavailable'"
+            offline = ("document.body.classList.contains('station-offline') && "
+                       "document.getElementById('stationStatus').textContent === "
+                       "'Live readings are temporarily unavailable.'")
             live = "!document.body.classList.contains('station-offline')"
             wait_for(offline)
-            assert js("return getComputedStyle(document.querySelector('.outer')).visibility === 'visible'")
-            assert js("return document.getElementById('time').textContent.length > 0")
-            wait_for("document.getElementById('historyStatus').textContent === "
-                     "'Chart history is temporarily unavailable.'")
+            assert js("return getComputedStyle(document.querySelector('.outer')).visibility") == "hidden"
+            assert js("return getComputedStyle(document.querySelector('.station-status')).display") == "flex"
+            wait_for("document.querySelector('.station-status img').naturalWidth > 0")
+            wait_for("document.fonts.check('400 20px Inter', 'Live readings')")
+            assert "Inter" in js("return getComputedStyle(document.getElementById('stationStatus')).fontFamily")
+            assert fixture.graph_requests == 0
             fixture.available = True
             wait_for(live, attempts=200)
+            assert js("return getComputedStyle(document.querySelector('.station-status')).display") == "none"
             assert js("return document.getElementById('temp').textContent.trim()") == "7.5 °C"
             wait_for("document.getElementById('historyStatus').textContent === "
                      "'Chart history is temporarily unavailable.'")
@@ -116,8 +121,7 @@ def check():
             fixture.available = False
             js("refreshWeather()")
             wait_for(offline)
-            assert js("return document.getElementById('press').textContent") == "N/A"
-            assert js("return !document.getElementById('historyCharts').hidden")
+            assert js("return getComputedStyle(document.querySelector('.outer')).visibility") == "hidden"
             assert js("return !document.querySelector('#animation canvas')")
             fixture.available = True
             js("refreshWeather()")
@@ -159,9 +163,8 @@ def check():
                 assert js("return phone.contentWindow.Function(" + json.dumps(check_axes) + ")()"), width
             fixture.available = False
             js("phone.contentWindow.refreshWeather()")
-            wait_for("phone.contentDocument.getElementById('weatherText').textContent === "
-                     "'Live readings unavailable'")
-            assert js("return !phone.contentDocument.getElementById('historyCharts').hidden")
+            wait_for("phone.contentDocument.body.classList.contains('station-offline')")
+            assert js("return phone.contentDocument.querySelector('.station-status img').offsetWidth > 0")
             errors = [log for log in driver(path + "/log", {"type": "browser"})["value"]
                       if log["level"] == "SEVERE" and not (
                           "/api/" in log["message"] and "503" in log["message"])]
