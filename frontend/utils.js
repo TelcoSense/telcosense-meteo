@@ -100,7 +100,6 @@ function mapCode(code, isDay) {
     text,
     icon: icon + (isDay ? "1" : "0"),
     palette,
-    skyColor: isDay ? palette.day : palette.night,
     cloudDensity: palette.density,
     rain: palette.count,
     drops: palette.drops,

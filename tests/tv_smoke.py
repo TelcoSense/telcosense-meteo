@@ -195,14 +195,17 @@ def check():
             wait_for("phone.contentDocument.body.classList.contains('station-offline')")
             assert js("return phone.contentDocument.querySelector('.station-status img').offsetWidth > 0")
 
-            driver(path + "/url", {"url": f"http://{host}:{http.server_port}/showcase.html"})
-            wait_for("document.querySelector('#sky canvas') && document.getElementById('icon').naturalWidth > 0")
-            assert js("return codeSelect.value === '00' && previewAnimation.clouds.length === 3 && !previewAnimation.precipitation.length")
-            assert js("return document.getElementById('icon').src.endsWith('/PCLOUDY1.svg')")
-            wait_for("previewAnimation.cloudMaterials.every(m => m.map.image && m.map.image.width === 512)")
-            assert js("return new Set(previewAnimation.cloudMaterials.map(m => m.map.image.src)).size === 3")
-            js("document.querySelector('#times [value=\"1320\"]').click()")
-            assert js("return document.getElementById('icon').src.endsWith('/PCLOUDY0.svg')")
+            driver(path + "/url", {"url": f"http://{host}:{http.server_port}/?preview=1&pwd=0&minute=540"})
+            wait_for("document.querySelectorAll('.flex-cell canvas').length === 4 && !!animation")
+            js("window.skyTarget = document.getElementById('animation');"
+               "window.codeSelect = document.getElementById('preview-pwd');"
+               "window.minutes = document.getElementById('preview-minute')")
+            assert js("return codeSelect.value === '0' && animation.clouds.length === 3 && !animation.precipitation.length")
+            assert js("return document.getElementById('weatherIcon').src.endsWith('/PCLOUDY1.svg')")
+            wait_for("animation.cloudMaterials.every(m => m.map.image && m.map.image.width === 512)")
+            assert js("return new Set(animation.cloudMaterials.map(m => m.map.image.src)).size === 3")
+            js("document.querySelector('.preview-times [value=\"1320\"]').click()")
+            assert js("return document.getElementById('weatherIcon').src.endsWith('/PCLOUDY0.svg')")
             assert js("""var stars = skyTarget.querySelector('.sky-stars');
                 return stars === skyTarget.firstChild && stars.querySelectorAll('circle').length > 15 &&
                     getComputedStyle(stars).display === 'block';""")
@@ -212,27 +215,27 @@ def check():
             js("codeSelect.value = '63'; codeSelect.onchange()")
             assert js("return getComputedStyle(skyTarget.querySelector('.sky-moon')).display === 'none'")
             assert js("return getComputedStyle(skyTarget.querySelector('.sky-stars')).display === 'none'")
-            js("codeSelect.value = '00'; codeSelect.onchange()")
+            js("codeSelect.value = '0'; codeSelect.onchange()")
             assert js("""var low = stationMoon(Date.UTC(2026,0,1,7));
                 return low.altitude < 0 && skyLighting(mapCode(0,false),
                     {time:Date.UTC(2026,0,1,7),elevation:-12,x:50,y:120}).moonOpacity === 0""")
             js("var sun = stationSun(540*60000,480*60000,960*60000);"
-               "previewAnimation.setLighting(skyLighting(mapCode(0,true),sun), 0);"
-               "window.calmStart = previewAnimation.clouds[1].position.x")
-            wait_for("Math.abs(previewAnimation.clouds[1].position.x - window.calmStart) > 0.001")
+               "animation.setLighting(skyLighting(mapCode(0,true),sun), 0);"
+               "window.calmStart = animation.clouds[1].position.x")
+            wait_for("Math.abs(animation.clouds[1].position.x - window.calmStart) > 0.001")
             for minute in (480, 569, 720, 960):
                 js(f"minutes.value = {minute}; minutes.oninput()")
                 assert js("return getComputedStyle(skyTarget).backgroundImage.startsWith('radial-gradient')")
                 assert js("return getComputedStyle(skyTarget.querySelector('.sky-stars')).display === 'none'")
                 if minute == 569:
-                    assert js("return document.getElementById('details').textContent") == "PWD 00 09:29"
+                    assert js("return document.getElementById('time').textContent") == "09:29:00"
             assert js("""var arc = [480,569,720,871,960].map(m => stationSun(m*60000,480*60000,960*60000));
                 return arc[0].y === 100 && arc[4].y === 100 && arc[2].y < 20 &&
                     arc[1].y > arc[2].y && arc[3].y > arc[2].y && arc[2].x === 50;""")
             js("codeSelect.value = '72'; codeSelect.onchange()")
-            wait_for("previewAnimation.precipitation[0].material.uniforms.flake.value.image")
+            wait_for("animation.precipitation[0].material.uniforms.flake.value.image")
             # Compare two transparent snow-only frames, independent of the cloud texture and CSS sky.
-            assert js("""var scene = previewAnimation;
+            assert js("""var scene = animation;
                 scene.clouds.forEach(cloud => cloud.visible = false);
                 var gl = scene.renderer.getContext(), time = scene.precipitation[0].material.uniforms.seconds;
                 function frame(seconds) {
@@ -248,21 +251,16 @@ def check():
             expected_codes = [0, 4, 5, 10, *range(20, 26), *range(30, 35), 40, 41, 42,
                               *range(50, 57), *range(60, 69), *range(70, 77), *range(80, 88)]
             assert js("return Array.from(pwdConditions.keys())") == expected_codes
-            assert js("return rows.rows.length") == len(expected_codes) + 1
-            assert js("""return codes.every(function(code, i) {
-                var day = mapCode(code, true), night = mapCode(code, false);
-                var buttons = rows.rows[i].querySelectorAll('button');
-                return buttons[0].textContent === day.skyColor && buttons[1].textContent === night.skyColor &&
-                    day.skyColor !== night.skyColor && day.text === night.text;
-            })""")
+            assert js("return Array.from(codeSelect.options, opt => opt.value)") == [
+                *map(str, expected_codes), "Other"]
             assert js("return [19,20,29,30].map(t => stationIsDay(t, 20, 30))") == [False, True, True, False]
             assert js("return [20,21,22,23,24,25].every(code => mapCode(code,true).rain === 0)")
             assert js("return mapCode(74,true).drops") == ["particle"]
             assert js("return mapCode(67,false).drops") == ["drop", "snowflake"]
-            js("rows.rows[codes.indexOf(67)].cells[2].querySelector('button').click()")
-            wait_for("minutes.value === '1320' && previewAnimation.precipitation.length === 2")
-            assert js("return document.getElementById('icon').src.endsWith('/SLEET0.svg')")
-            assert js("""return previewAnimation.precipitation.map(points =>
+            js("codeSelect.value = '67'; codeSelect.onchange(); document.querySelector('.preview-times [value=\"1320\"]').click()")
+            wait_for("minutes.value === '1320' && animation.precipitation.length === 2")
+            assert js("return document.getElementById('weatherIcon').src.endsWith('/SLEET0.svg')")
+            assert js("""return animation.precipitation.map(points =>
                 !!points.material.defines.SNOW)""") == [False, True]
             assert js("""return [480, 720, 960].every(minute => {
                 var sun = stationSun(minute*60000, 480*60000, 960*60000);
@@ -270,18 +268,14 @@ def check():
             })""")
             js("window.snowCanvas = skyTarget.querySelector('canvas'); window.backgrounds = []")
             for minute in (480, 720, 960, 1320):
-                js(f"document.querySelector('#times [value=\"{minute}\"]').click();"
+                js(f"document.querySelector('.preview-times [value=\"{minute}\"]').click();"
                    "backgrounds.push(skyTarget.style.backgroundImage)")
             assert js("return new Set(backgrounds).size === 4 && backgrounds.every(v => v.includes('gradient'))")
             js("minutes.value = 943; minutes.oninput()")
-            assert js("return document.getElementById('clock').textContent") == "15:43"
+            assert js("return document.getElementById('preview-clock').textContent") == "15:43"
             assert js("return skyTarget.querySelector('canvas') === snowCanvas")
             js("codeSelect.value = 'Other'; codeSelect.onchange()")
-            wait_for("!document.querySelector('#sky canvas') && document.getElementById('icon').naturalWidth > 0")
-            assert js("return document.getElementById('condition').textContent") == "Weather unknown"
-            fixture.available = False
-            driver(path + "/url", {"url": js("return document.getElementById('dashboard-preview').href")})
-            wait_for("document.querySelectorAll('.flex-cell canvas').length === 4")
+            wait_for("!document.querySelector('#animation canvas') && document.getElementById('weatherIcon').naturalWidth > 0")
             assert js("return document.getElementById('weatherText').textContent") == "Weather unknown"
             assert js("return document.getElementById('time').textContent") == "15:43:00"
             js("var pwd = document.getElementById('preview-pwd'); pwd.value = '72'; pwd.onchange();"
