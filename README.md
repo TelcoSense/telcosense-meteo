@@ -26,6 +26,8 @@ The [weather palette showcase](http://127.0.0.1:8082/showcase.html) previews eve
 
 The clouds use locally bundled photographs. At night, their brightness follows lunar illumination and altitude. The moon follows the station’s coordinates and time, with its lit portion facing the sun. The showcase uses the evening of 1 January 2026 so the Night preset can be used to compare moonlight across weather conditions. [Image credits](frontend/public/sky/CREDITS.txt) and [SunCalc](https://github.com/mourner/suncalc/tree/v1.9.0)
 
+Open [the full dashboard preview](http://127.0.0.1:8082/?preview=1) to try sample readings and all four charts together. Select a PWD report, time or wind speed in **Preview settings**. Choose **Hide controls** for a clean screen, then tap the dashboard or press H to bring them back. The URL keeps your selections. Preview data is generated in the browser and works even when the station is offline.
+
 The dashboard reads current conditions from `GET /api/meteo` and chart history from `GET /api/graph`. Both paths also work directly for other clients. Compose checks whether the dashboard is served. The current conditions endpoint checks the InfluxDB connection.
 
 The dashboard checks current readings every 15 seconds. When InfluxDB is unreachable or the station has no numeric observation other than a condition code in the last five minutes, the current endpoint returns HTTP 503. The site shows the TelcoSense wordmark and “Live readings are temporarily unavailable.” The dashboard returns automatically when fresh readings arrive. A missing individual reading displays as `N/A`. Chart history refreshes separately, with a shared 60-second cache per server process.

@@ -1,0 +1,37 @@
+.preview-controls {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 25;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  background: #17252e;
+  color: #eff4f5;
+  border: 1px solid #536571;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.24);
+  font: 400 14px/1.4 "Inter Variable", sans-serif;
+}
+.preview-controls summary { padding: 9px 14px; cursor: pointer; font-weight: 600; }
+.preview-controls[open] { width: 272px; }
+.preview-controls[open] summary { border-bottom: 1px solid #43545e; }
+.preview-body { padding: 12px 14px 14px; }
+.preview-body p { margin: 0; color: #bdcbd0; font-size: 12px; }
+.preview-body label { display: block; margin: 12px 0 4px; font-weight: 600; }
+.preview-body output { float: right; font-family: "Chivo Mono", monospace; font-weight: 400; }
+.preview-body input, .preview-body select { width: 100%; }
+.preview-body input { margin: 5px 0; }
+.preview-body button, .preview-body select {
+  color: inherit; background: #273842; border: 1px solid #677b85; border-radius: 3px;
+  font: inherit; padding: 5px; cursor: pointer;
+}
+.preview-times { display: flex; margin-top: 4px; }
+.preview-times button { flex: 1; font-size: 12px; }
+.preview-times button + button { margin-left: 4px; }
+.preview-times button[aria-pressed="true"] { background: #b6dad7; color: #15252a; }
+.preview-actions { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; }
+.preview-actions button { padding: 5px 9px; }
+.preview-body a { color: #abdedb; font-size: 13px; }
+.preview-body small { display: block; color: #bdcbd0; font-size: 12px; }
+.preview-controls :focus { outline: 2px solid #ffe19c; outline-offset: -2px; }

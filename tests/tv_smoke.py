@@ -137,6 +137,7 @@ def check():
             fixture.humidity = 0
             js("refreshWeather()")
             wait_for("document.getElementById('weatherText').textContent === 'Clear'")
+            assert js("return /PCLOUDY[01]\\.svg$/.test(document.getElementById('weatherIcon').src)")
             assert js("return !document.body.contains(window.firstCanvas)")
             assert js("return document.getElementById('dewPoint').textContent") == "N/A"
             assert fixture.graph_requests == requests_after_history_loaded
@@ -197,9 +198,11 @@ def check():
             driver(path + "/url", {"url": f"http://{host}:{http.server_port}/showcase.html"})
             wait_for("document.querySelector('#sky canvas') && document.getElementById('icon').naturalWidth > 0")
             assert js("return codeSelect.value === '00' && previewAnimation.clouds.length === 3 && !previewAnimation.precipitation.length")
+            assert js("return document.getElementById('icon').src.endsWith('/PCLOUDY1.svg')")
             wait_for("previewAnimation.cloudMaterials.every(m => m.map.image && m.map.image.width === 512)")
             assert js("return new Set(previewAnimation.cloudMaterials.map(m => m.map.image.src)).size === 3")
             js("document.querySelector('#times [value=\"1320\"]').click()")
+            assert js("return document.getElementById('icon').src.endsWith('/PCLOUDY0.svg')")
             assert js("""var stars = skyTarget.querySelector('.sky-stars');
                 return stars === skyTarget.firstChild && stars.querySelectorAll('circle').length > 15 &&
                     getComputedStyle(stars).display === 'block';""")
@@ -276,6 +279,34 @@ def check():
             js("codeSelect.value = 'Other'; codeSelect.onchange()")
             wait_for("!document.querySelector('#sky canvas') && document.getElementById('icon').naturalWidth > 0")
             assert js("return document.getElementById('condition').textContent") == "Weather unknown"
+            fixture.available = False
+            driver(path + "/url", {"url": js("return document.getElementById('dashboard-preview').href")})
+            wait_for("document.querySelectorAll('.flex-cell canvas').length === 4")
+            assert js("return document.getElementById('weatherText').textContent") == "Weather unknown"
+            assert js("return document.getElementById('time').textContent") == "15:43:00"
+            js("var pwd = document.getElementById('preview-pwd'); pwd.value = '72'; pwd.onchange();"
+               "document.querySelector('.preview-times [value=\"1320\"]').click()")
+            assert js("return document.getElementById('weatherText').textContent") == "Moderate snow"
+            assert js("return document.getElementById('time').textContent") == "22:00:00"
+            assert js("return document.getElementById('sunrise').textContent") == "08:00"
+            js("var wind = document.getElementById('preview-wind'); wind.value='8'; wind.onchange()")
+            assert js("return document.getElementById('windCurrent').textContent") == "8.0 m/s"
+            js("document.querySelector('.preview-controls summary').click()")
+            assert js("return !document.querySelector('.preview-controls').open && "
+                      "document.querySelector('.preview-times button').offsetWidth === 0")
+            js("document.querySelector('.preview-controls summary').click(); document.getElementById('hide-controls').click()")
+            assert js("return document.querySelector('.preview-controls').offsetWidth === 0")
+            js("document.getElementById('weatherText').click()")
+            assert js("return document.querySelector('.preview-times button').offsetWidth > 0")
+            assert js("return location.search.includes('pwd=72') && location.search.includes('wind=8')")
+            assert js("return performance.getEntriesByType('resource').every(e => !e.name.includes('/api/'))")
+            js("window.previewPhone = document.createElement('iframe'); previewPhone.width = 360; "
+               "previewPhone.height = 640; previewPhone.src = location.href; document.body.appendChild(previewPhone)")
+            wait_for("previewPhone.contentDocument.querySelectorAll('.flex-cell canvas').length === 4")
+            assert js("""var doc = previewPhone.contentDocument, box = doc.querySelector('.preview-controls').getBoundingClientRect();
+                return box.left >= 0 && box.right <= previewPhone.contentWindow.innerWidth &&
+                    box.bottom <= 640 && doc.getElementById('windCurrent').textContent === '8.0 m/s' &&
+                    doc.getElementById('weatherText').textContent === 'Moderate snow'""")
             fixture.available = True
             driver(path + "/url", {"url": f"http://{host}:{http.server_port}/?motion=off"})
             wait_for(live + " && document.querySelectorAll('.flex-cell canvas').length === 4")

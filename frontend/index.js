@@ -1,5 +1,11 @@
 let animation;
 let lastGraph;
+const previewMode = new URLSearchParams(location.search).get("preview") === "1";
+
+function dashboardTime(value) {
+  const time = moment(value);
+  return previewMode ? time.utcOffset(60) : time;
+}
 
 const ARROW_SVG_URL =
   "data:image/svg+xml;base64," +
@@ -138,12 +144,10 @@ function createEChart(
       axisLabel: {
         hideOverlap: isMobile,
         formatter: function (value) {
-          var d = new Date(value);
-          var hours = d.getHours();
-          var minutes = d.getMinutes();
-          if (hours < 10) hours = "0" + hours;
-          if (minutes < 10) minutes = "0" + minutes;
-          return hours + ":" + minutes;
+          const date = new Date(value);
+          const hours = previewMode ? (date.getUTCHours() + 1) % 24 : date.getHours();
+          const minutes = previewMode ? date.getUTCMinutes() : date.getMinutes();
+          return ("0" + hours).slice(-2) + ":" + ("0" + minutes).slice(-2);
         },
         fontSize: u * 1.5,
         color: "#fff",
@@ -202,7 +206,7 @@ function createEChart(
   return chart;
 }
 
-function renderMeteo(data) {
+function renderMeteo(data, now = Date.now()) {
   const {temp, press, visib, humi, windSpeed} = data;
   showReading("temp", temp, 1, "°C");
   showReading("press", press, 1, "hPa");
@@ -219,12 +223,12 @@ function renderMeteo(data) {
     Number.isFinite(temp) && Math.round(temp * 10) < 30 ? "visible" : "hidden";
   showReading("snowSum", data.snowSum, 1, "mm");
 
-  const sunrise = moment(data.sunrise);
-  const sunset = moment(data.sunset);
+  const sunrise = dashboardTime(data.sunrise);
+  const sunset = dashboardTime(data.sunset);
   document.getElementById("sunrise").textContent = sunrise.format("HH:mm");
   document.getElementById("sunset").textContent = sunset.format("HH:mm");
 
-  const sun = stationSun(Date.now(), sunrise.valueOf(), sunset.valueOf());
+  const sun = stationSun(now, sunrise.valueOf(), sunset.valueOf());
   const weather = mapCode(data.code, sun.isDay);
 
   const weatherTextSpan = document.getElementById("weatherText");
@@ -358,9 +362,9 @@ function renderGraph(data) {
 
   for (var i = 0; i < windAvg.times.length; i++) {
     var t = new Date(windAvg.times[i]);
-    const showArrow = isMobile
-      ? t.getMinutes() === 0 && t.getHours() % 2 === 0
-      : t.getMinutes() === 0;
+    const minute = previewMode ? t.getUTCMinutes() : t.getMinutes();
+    const hour = previewMode ? t.getUTCHours() + 1 : t.getHours();
+    const showArrow = minute === 0 && (!isMobile || hour % 2 === 0);
     if (showArrow && Number.isFinite(windAvg.windDirs[i])) {
       var v = windAvg.values[i];
       var d = windAvg.windDirs[i];
@@ -407,8 +411,8 @@ function renderGraph(data) {
   );
 }
 
-function setTimeDate() {
-  const now = moment();
+function setTimeDate(value) {
+  const now = dashboardTime(value);
   const dateDiv = document.getElementById("date");
   const date = now.format("DD.MM.YYYY");
   if (dateDiv.textContent !== date) dateDiv.textContent = date;
@@ -578,7 +582,6 @@ async function refreshWeather() {
   }
 }
 
-setTimeDate();
 window.addEventListener("load", () => {
   resizeToAspect();
   adjustQrSquare();
@@ -588,6 +591,13 @@ window.addEventListener("resize", () => {
   adjustQrSquare();
   handleChartResize();
 });
-setTimeout(refreshWeather, 150);
-setInterval(refreshWeather, 15000);
-setInterval(setTimeDate, 1000);
+if (previewMode) {
+  const script = document.createElement("script");
+  script.src = "dashboard-preview.js";
+  document.head.appendChild(script);
+} else {
+  setTimeDate();
+  setTimeout(refreshWeather, 150);
+  setInterval(refreshWeather, 15000);
+  setInterval(setTimeDate, 1000);
+}

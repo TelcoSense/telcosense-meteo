@@ -4,7 +4,7 @@ function sky(day, night, icon, density, count = 0, drops = []) {
 }
 
 const skies = {
-  clear: sky("#60B2FE", "#192F50", "CLEAR", 150000),
+  clear: sky("#60B2FE", "#192F50", "PCLOUDY", 150000),
   haze: sky("#AD9E86", "#49423C", "FOG", 65000),
   denseHaze: sky("#958773", "#3B3632", "FOG", 50000),
   mist: sky("#A4B6BB", "#485761", "FOG", 50000),

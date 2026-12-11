@@ -19,6 +19,8 @@ function showSelection() {
   const weather = mapCode(code, sun.isDay);
   previewAnimation = showWeatherSky(skyTarget, weather, sun, 2, previewAnimation);
   const clock = ("0" + Math.floor(minute / 60)).slice(-2) + ":" + ("0" + minute % 60).slice(-2);
+  document.getElementById("dashboard-preview").href =
+    "./?preview=1&pwd=" + displayCode(code) + "&minute=" + minute;
   document.getElementById("clock").textContent = clock;
   minutes.setAttribute("aria-valuetext", clock);
   Array.from(timeButtons).forEach(button => button.setAttribute("aria-pressed", Number(button.value) === minute));
