@@ -1,21 +1,127 @@
 const tvBrowser = /Tizen|SMART-TV|(?:Chrome|Chromium)\/56\./i.test(navigator.userAgent);
 const staticSky = new URLSearchParams(location.search).get("motion") === "off";
 
+function cloudPhotos(weather) {
+  if (weather.palette === skies.clear) return ["feather", "distant", "cumulus"];
+  if (weather.palette.icon === "FOG") return ["veil", "feather"];
+  return ["bank", "broken", "cumulus"];
+}
+
+function updateStars(target, time, lighting) {
+  let layer = target.querySelector(".sky-stars");
+  if (!Number.isFinite(time) || !lighting.starVisibility) {
+    if (layer) layer.style.display = "none";
+    return;
+  }
+  if (!layer) {
+    layer = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    layer.setAttribute("class", "sky-stars");
+    layer.setAttribute("aria-hidden", "true");
+  }
+  // Keep the stars behind the moon even when the moon has just risen.
+  if (target.firstChild !== layer) target.insertBefore(layer, target.firstChild);
+  layer.style.display = "block";
+  layer.style.opacity = lighting.starVisibility;
+  const minute = Math.floor(time / 60000);
+  const limit = -0.5 + 4.5 * lighting.starVisibility - 0.75 * lighting.moonlight;
+  const key = minute + "/" + limit.toFixed(1);
+  if (layer.getAttribute("data-sky") === key) return;
+  layer.setAttribute("data-sky", key);
+
+  const rad = Math.PI / 180;
+  const days = minute / 1440 - 10957.5; // Days since J2000.0 in UTC.
+  const sidereal = (280.46061837 + 360.98564736629 * days + stationLongitude) % 360;
+  const sinLat = Math.sin(stationLatitude * rad), cosLat = Math.cos(stationLatitude * rad);
+  const dots = [];
+  brightStars.forEach(([ra, dec, mag, color]) => {
+    if (mag >= limit) return;
+    const hour = (sidereal - ra) * rad;
+    const cosDec = Math.cos(dec * rad), sinDec = Math.sin(dec * rad);
+    const altitude = Math.asin(sinLat * sinDec + cosLat * cosDec * Math.cos(hour)) / rad;
+    if (altitude <= 1) return;
+    const azimuth = Math.atan2(Math.sin(hour) * cosDec,
+      Math.cos(hour) * cosDec * sinLat - sinDec * cosLat) / rad;
+    const point = skyPoint(azimuth, altitude);
+    if (point.x < 0 || point.x > 100 || point.y < 0) return;
+    const brightness = smoothStep(0, 0.95, limit - mag) * smoothStep(1, 16, altitude);
+    const radius = 0.68 + 0.15 * (3.5 - mag);
+    const tint = color > 1 ? "#ffe0be" : color < 0.15 ? "#e2ebff" : "#f4f3ea";
+    dots.push('<circle cx="' + point.x.toFixed(2) + '%" cy="' + point.y.toFixed(2) +
+      '%" r="' + radius.toFixed(2) + '" fill="' + tint + '" opacity="' +
+      (brightness * (0.46 + 0.42 * smoothStep(0, 4, 3.5 - mag))).toFixed(2) + '"/>');
+  });
+  layer.innerHTML = dots.join("");
+}
+
+function updateMoon(target, lighting) {
+  const moon = lighting.moon;
+  let disc = target.querySelector(".sky-moon");
+  if (!lighting.moonOpacity || moon.x < -2 || moon.x > 102) {
+    if (disc) disc.style.display = "none";
+    return;
+  }
+  if (!disc) {
+    const id = target.id + "-moon-phase";
+    target.insertAdjacentHTML("afterbegin", '<svg class="sky-moon" aria-hidden="true" viewBox="-1 -1 2 2">' +
+      '<defs><clipPath id="' + id + '"><path/></clipPath></defs><g clip-path="url(#' + id + ')">' +
+      '<image x="-1" y="-1" width="2" height="2" xlink:href="public/sky/moon.webp"/></g></svg>');
+    disc = target.querySelector(".sky-moon");
+  }
+  disc.style.display = "block";
+  disc.style.left = moon.x + "%";
+  disc.style.top = moon.y + "%";
+  disc.style.opacity = lighting.moonOpacity;
+  // An orthographic sphere's terminator is an ellipse with this signed radius.
+  const radius = 1 - 2 * moon.fraction;
+  const path = disc.querySelector("path");
+  path.setAttribute("d", "M0 -1 A1 1 0 0 1 0 1 A" + Math.abs(radius) + " 1 0 0 " +
+    (radius < 0 ? 1 : 0) + " 0 -1 Z");
+  path.setAttribute("transform", "rotate(" + moon.limb + ")");
+  disc.querySelector("image").setAttribute("transform", "rotate(" + moon.rotation + ")");
+}
+
+function showStillClouds(target, weather, lighting) {
+  let layer = target.querySelector(".still-clouds");
+  if (!Number.isFinite(weather.cloudDensity)) {
+    if (layer) layer.remove();
+    return;
+  }
+  if (!layer) {
+    layer = document.createElement("div");
+    layer.className = "still-clouds";
+    target.appendChild(layer);
+  }
+  layer.style.backgroundImage = cloudPhotos(weather).map(name => 'url("public/sky/' + name + '.webp")').join(",");
+  const clear = weather.palette === skies.clear;
+  layer.style.backgroundSize = clear ? "32% auto, 23% auto, 30% auto" : "76% auto, 65% auto, 75% auto";
+  layer.style.backgroundPosition = clear ? "-3% 28%, 76% 74%, 102% 16%" : "-30% 6%, 115% 10%, 40% 70%";
+  layer.style.opacity = weather.palette.icon === "FOG" ? 0.3 : 0.84;
+  layer.style.filter = "brightness(" + parseInt(lighting.cloud.slice(3, 5), 16) / 255 + ")";
+}
+
 // The sky underneath the transparent canvas also works on displays without WebGL.
 function showWeatherSky(target, weather, sun, wind, previous) {
   const lighting = skyLighting(weather, sun);
   target.style.backgroundImage = lighting.background;
-  if (staticSky) return null;
+  updateMoon(target, lighting);
+  updateStars(target, sun.time, lighting);
+  if (staticSky) {
+    showStillClouds(target, weather, lighting);
+    return null;
+  }
   if (previous && previous.palette === weather.palette) {
     previous.setLighting(lighting, wind);
     return previous;
   }
   if (previous) previous.dispose();
+  const still = target.querySelector(".still-clouds");
+  if (still) still.remove();
   if (!Number.isFinite(weather.cloudDensity) && !weather.rain) return null;
   try {
     return new Rain(target, weather, lighting, wind);
   } catch (error) {
     console.warn("Weather animation unavailable", error);
+    showStillClouds(target, weather, lighting);
     return null;
   }
 }
@@ -115,21 +221,22 @@ class Rain {
 
   makeClouds(weather) {
     const clear = weather.palette === skies.clear;
-    this.cloudMap = this.loader.load("public/cloud_white.png");
-    this.cloudMaterial = new THREE.SpriteMaterial({
-      map: this.cloudMap, transparent: true, depthTest: false, depthWrite: false,
-      opacity: weather.palette.icon === "FOG" ? 0.18 : 0.44,
-    });
+    const fog = weather.palette.icon === "FOG";
+    this.cloudMaterials = cloudPhotos(weather).map(name => new THREE.SpriteMaterial({
+      map: this.loader.load("public/sky/" + name + ".webp"),
+      transparent: true, depthTest: false, depthWrite: false, opacity: fog ? 0.29 : 0.88,
+    }));
     const count = Math.ceil((tvBrowser && !clear ? 180000 : 410000) / weather.cloudDensity);
     for (let i = 0; i < count; i++) {
-      const cloud = new THREE.Sprite(this.cloudMaterial);
-      cloud.userData.start = (i + Math.random()) / count;
-      const layer = Math.random();
+      const cloud = new THREE.Sprite(this.cloudMaterials[i % this.cloudMaterials.length]);
+      cloud.userData.start = (i + 0.2 + 0.6 * Math.random()) / count;
+      const layer = ((i * 0.618 + Math.random() * 0.16) % 1);
       cloud.userData.layer = layer;
-      cloud.position.y = clear ? 0.03 + layer * 0.78 : -0.55 + layer * 1.8;
-      // The square texture already contains a wide cloud silhouette.
-      const size = clear ? 0.62 + layer * 0.54 : 0.65 + layer * 1.2;
-      cloud.scale.set(size, size, 1);
+      cloud.position.y = -0.68 + layer * 1.83;
+      // Distant clouds sit lower and travel more slowly. Keep the 2:1 photo frame.
+      const width = clear ? 0.80 + layer * 1.65 : 1.9 + layer * 3.1;
+      cloud.scale.set(width, width / 2, 1);
+      cloud.renderOrder = layer;
       this.scene.add(cloud);
       this.clouds.push(cloud);
     }
@@ -164,7 +271,7 @@ class Rain {
     // Keep the existing direction through calm or nearly head-on winds.
     if (Math.abs(this.wind) > 0.25) this.cloudDirection = Math.sign(this.wind);
     this.cloudSpeed = this.cloudDirection * (0.010 + 0.00375 * Math.abs(this.wind));
-    this.cloudMaterial.color.set(lighting.cloud);
+    this.cloudMaterials.forEach(material => material.color.set(lighting.cloud));
     this.precipitation.forEach(points => {
       points.material.uniforms.tint.value.set(lighting.precipitation);
       points.material.uniforms.wind.value = this.wind;
@@ -229,8 +336,10 @@ class Rain {
       points.geometry.dispose();
       points.material.dispose();
     });
-    this.cloudMap.dispose();
-    this.cloudMaterial.dispose();
+    this.cloudMaterials.forEach(material => {
+      material.map.dispose();
+      material.dispose();
+    });
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();

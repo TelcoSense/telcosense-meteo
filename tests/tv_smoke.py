@@ -197,6 +197,22 @@ def check():
             driver(path + "/url", {"url": f"http://{host}:{http.server_port}/showcase.html"})
             wait_for("document.querySelector('#sky canvas') && document.getElementById('icon').naturalWidth > 0")
             assert js("return codeSelect.value === '00' && previewAnimation.clouds.length === 3 && !previewAnimation.precipitation.length")
+            wait_for("previewAnimation.cloudMaterials.every(m => m.map.image && m.map.image.width === 512)")
+            assert js("return new Set(previewAnimation.cloudMaterials.map(m => m.map.image.src)).size === 3")
+            js("document.querySelector('#times [value=\"1320\"]').click()")
+            assert js("""var stars = skyTarget.querySelector('.sky-stars');
+                return stars === skyTarget.firstChild && stars.querySelectorAll('circle').length > 15 &&
+                    getComputedStyle(stars).display === 'block';""")
+            assert js("""var moon = skyTarget.querySelector('.sky-moon');
+                return moon && getComputedStyle(moon).display === 'block' && +moon.style.opacity > 0.5 &&
+                    moon.querySelector('path').getAttribute('d').includes('A');""")
+            js("codeSelect.value = '63'; codeSelect.onchange()")
+            assert js("return getComputedStyle(skyTarget.querySelector('.sky-moon')).display === 'none'")
+            assert js("return getComputedStyle(skyTarget.querySelector('.sky-stars')).display === 'none'")
+            js("codeSelect.value = '00'; codeSelect.onchange()")
+            assert js("""var low = stationMoon(Date.UTC(2026,0,1,7));
+                return low.altitude < 0 && skyLighting(mapCode(0,false),
+                    {time:Date.UTC(2026,0,1,7),elevation:-12,x:50,y:120}).moonOpacity === 0""")
             js("var sun = stationSun(540*60000,480*60000,960*60000);"
                "previewAnimation.setLighting(skyLighting(mapCode(0,true),sun), 0);"
                "window.calmStart = previewAnimation.clouds[1].position.x")
@@ -204,6 +220,7 @@ def check():
             for minute in (480, 569, 720, 960):
                 js(f"minutes.value = {minute}; minutes.oninput()")
                 assert js("return getComputedStyle(skyTarget).backgroundImage.startsWith('radial-gradient')")
+                assert js("return getComputedStyle(skyTarget.querySelector('.sky-stars')).display === 'none'")
                 if minute == 569:
                     assert js("return document.getElementById('details').textContent") == "PWD 00 09:29"
             assert js("""var arc = [480,569,720,871,960].map(m => stationSun(m*60000,480*60000,960*60000));

@@ -107,6 +107,9 @@ function mapCode(code, isDay) {
   };
 }
 
+const stationLatitude = 49.22712;
+const stationLongitude = 16.57441;
+
 function stationIsDay(now, sunrise, sunset) {
   return now >= sunrise && now < sunset;
 }
@@ -118,7 +121,7 @@ function stationSun(now, sunrise, sunset) {
     return {elevation: -18, x: 50, y: 120, isDay: false};
   }
   const radians = Math.PI / 180;
-  const latitude = 49.22712 * radians;
+  const latitude = stationLatitude * radians;
   const noon = (sunrise + sunset) / 2;
   const anglePerMs = Math.PI / 43200000;
   const halfDay = (sunset - noon) * anglePerMs;
@@ -133,6 +136,7 @@ function stationSun(now, sunrise, sunset) {
   const arc = (Math.cos(hourAngle) - horizon) / (1 - horizon);
   const dayProgress = Math.max(0, Math.min(1, (now - sunrise) / (sunset - sunrise)));
   return {
+    time: now,
     elevation: Math.asin(Math.max(-1, Math.min(1, height))) / radians,
     // Illustrative east-to-west view, shared by the dashboard and preview.
     x: 9 + 82 * dayProgress,
@@ -164,6 +168,12 @@ function skyLighting(weather, sun) {
   if (p.icon === "FOG") transmission = 0.18;
   if (p === skies.clear) transmission = 1;
   if (p === skies.unknown) transmission = 0;
+  const moon = stationMoon(sun.time);
+  const night = 1 - smoothStep(-6, 3, sun.elevation);
+  const moonlight = moon ? moon.fraction * smoothStep(0, 35, moon.altitude) * night : 0;
+  // Dense cloud and fog obscure the disc. Thin cloud crosses it in the foreground.
+  const moonOpacity = moon ? night * smoothStep(-0.15, 3, moon.altitude) *
+    smoothStep(0.01, 0.12, moon.fraction) * smoothStep(0.24, 0.82, transmission) : 0;
   const base = mixSky(p.night, p.day, daylight);
   const top = mixSky(base, "#091831", 0.12 + transmission * 0.30);
   const pale = mixSky(base, "#E4EDF2", 0.09 + 0.34 * daylight);
@@ -171,6 +181,13 @@ function skyLighting(weather, sun) {
   const glow = twilight * transmission;
   const position = " at " + sun.x.toFixed(2) + "% " + sun.y.toFixed(2) + "%";
   const layers = [];
+  if (moonOpacity > 0) {
+    const scatter = moonOpacity * moon.fraction;
+    layers.push("radial-gradient(circle closest-side at " + moon.x.toFixed(2) + "% " +
+      moon.y.toFixed(2) + "%, rgba(201,215,234," + (0.18 * scatter).toFixed(3) +
+      ") 0%, rgba(166,188,216," + (0.065 * scatter).toFixed(3) +
+      ") 14%, rgba(166,188,216,0) 58%)");
+  }
   if (p === skies.clear && sun.elevation > -9) {
     const lowSun = 1 - smoothStep(0, 15, sun.elevation);
     const core = mixSky("#FFFFF6", "#FFDF99", lowSun);
@@ -190,7 +207,30 @@ function skyLighting(weather, sun) {
   layers.push("linear-gradient(to bottom, " + top + ", " + base + " 60%, " + horizon + ")");
   return {
     background: layers.join(", "),
-    cloud: mixSky(mixSky("#263349", "#CCD2DA", daylight), "#DBAA94", glow * 0.65),
+    moon, moonOpacity,
+    starVisibility: (1 - smoothStep(-16, -3, sun.elevation)) * smoothStep(0.55, 1, transmission),
+    moonlight,
+    cloud: mixSky(mixSky(mixSky("#53637A", "#94A6BF", moonlight * transmission),
+      mixSky("#AFBBC7", "#FFFFFF", transmission), daylight), "#F5BEA2", glow * 0.78),
     precipitation: mixSky("#8999AF", "#F8FBFF", 0.20 + 0.80 * daylight),
   };
+}
+
+function stationMoon(time) {
+  if (!Number.isFinite(time)) return null;
+  const date = new Date(time);
+  const pos = SunCalc.getMoonPosition(date, stationLatitude, stationLongitude);
+  const light = SunCalc.getMoonIllumination(date);
+  const degrees = 180 / Math.PI;
+  const altitude = pos.altitude * degrees;
+  return Object.assign(skyPoint(pos.azimuth * degrees, altitude), {
+    altitude, fraction: light.fraction,
+    limb: (pos.parallacticAngle - light.angle) * degrees - 90,
+    rotation: pos.parallacticAngle * degrees,
+  });
+}
+
+// Azimuth is measured westward from south. East is screen left.
+function skyPoint(azimuth, altitude) {
+  return {x: 50 + azimuth / 2.4, y: 100 - altitude * 1.15};
 }

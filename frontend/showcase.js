@@ -14,7 +14,8 @@ function displayCode(code) {
 function showSelection() {
   const code = codes[codeSelect.selectedIndex];
   const minute = Number(minutes.value);
-  const sun = stationSun(minute * 60000, 480 * 60000, 960 * 60000);
+  const midnight = Date.UTC(2025, 11, 31, 23); // Brno midnight on 1 January (CET).
+  const sun = stationSun(midnight + minute * 60000, midnight + 480 * 60000, midnight + 960 * 60000);
   const weather = mapCode(code, sun.isDay);
   previewAnimation = showWeatherSky(skyTarget, weather, sun, 2, previewAnimation);
   const clock = ("0" + Math.floor(minute / 60)).slice(-2) + ":" + ("0" + minute % 60).slice(-2);
