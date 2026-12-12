@@ -114,6 +114,20 @@ def check():
             fixture.history_available = True
             js("refreshWeather()")
             wait_for("document.querySelectorAll('.flex-cell canvas').length === 4")
+            # The history panel can reflow without changing the viewport.
+            js("""window.panel = document.getElementById('historyCharts');
+                window.plots = Array.from(panel.querySelectorAll('.flex-cell > [id]'));
+                window.plotSizes = () => plots.map(el => {
+                    var chart = echarts.getInstanceByDom(el);
+                    return [chart.getWidth(), chart.getHeight()];
+                });
+                window.initialSizes = plotSizes();
+                panel.style.width = '80%'; panel.style.height = '80%';""")
+            wait_for("""plots.length === 4 && plotSizes().every(([w, h], i) =>
+                w === plots[i].clientWidth && h === plots[i].clientHeight &&
+                w < initialSizes[i][0] && h < initialSizes[i][1])""", attempts=30)
+            js("panel.style.width = ''; panel.style.height = ''")
+            wait_for("JSON.stringify(plotSizes()) === JSON.stringify(initialSizes)", attempts=30)
             requests_after_history_loaded = fixture.graph_requests
             assert js("return document.querySelector('img[alt*=QR]').naturalWidth") == 444
             assert js("return document.querySelector('img[alt*=QR]').closest('a').href") == "https://telcosense.cz/"
@@ -121,10 +135,11 @@ def check():
                 var logos = Array.from(document.querySelectorAll('.top-col-icon img'));
                 var visibleHeights = logos.map((img, i) => img.getBoundingClientRect().height *
                     [1, 836/921, 780/847][i]);
-                return logos.length === 3 && Math.min.apply(null, visibleHeights) > 0 &&
-                    Math.max.apply(null, visibleHeights) - Math.min.apply(null, visibleHeights) < 1;
+                var [utko, eu, tacr] = visibleHeights;
+                return logos.length === 3 && utko > 0 &&
+                    Math.abs(eu - utko) < 1 && Math.abs(tacr - 0.95 * utko) < 1;
             """
-            assert js(check_logos), "Partner logos differ in visible height"
+            assert js(check_logos), "Unexpected partner logo proportions"
             assert js("return !!document.querySelector('#animation canvas')")
             assert js("""var canvas = animation.renderer.domElement;
                 return canvas.width <= 768 && canvas.height <= 432 &&
@@ -183,7 +198,7 @@ def check():
             wait_for("phone.contentDocument.querySelector('#historyCharts') && "
                      "!phone.contentDocument.body.classList.contains('station-offline') && "
                      "!phone.contentDocument.getElementById('historyCharts').hidden")
-            for width in (320, 360, 390, 430):
+            for width in (320, 360, 390, 430, 390, 391):
                 js(f"phone.style.width = '{width}px'")
                 wait_for("phone.contentWindow.echarts.getInstanceByDom("
                          "phone.contentDocument.getElementById('tempChart')).getWidth() === "

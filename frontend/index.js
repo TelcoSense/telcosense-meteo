@@ -420,34 +420,33 @@ function setTimeDate(value) {
   timeDiv.textContent = now.format("HH:mm:ss");
 }
 
-let prevBoundingRect = null;
 let resizeTimeout = null;
+const chartHosts = Array.from(document.querySelectorAll(".history-chart"));
 
 function handleChartResize() {
-  if (resizeTimeout) clearTimeout(resizeTimeout);
-
+  if (!lastGraph || document.hidden || resizeTimeout !== null) return;
   resizeTimeout = setTimeout(() => {
-    const container = document.querySelector(".container");
-    if (!container) return;
+    resizeTimeout = null;
+    if (lastGraph && !document.hidden) renderGraph(lastGraph);
+  }, 100);
+}
 
-    const rect = container.getBoundingClientRect();
+function checkChartSizes() {
+  if (!lastGraph || document.hidden) return;
+  const changed = chartHosts.some(host => {
+    const chart = echarts.getInstanceByDom(host);
+    return chart && host.clientWidth && host.clientHeight &&
+      (chart.getWidth() !== host.clientWidth || chart.getHeight() !== host.clientHeight);
+  });
+  if (changed) handleChartResize();
+}
 
-    // Only skip if dimensions didn’t actually change (to avoid false resizes)
-    if (
-      prevBoundingRect &&
-      Math.abs(rect.width - prevBoundingRect.width) < 2 &&
-      Math.abs(rect.height - prevBoundingRect.height) < 2
-    ) {
-      return;
-    }
-
-    // Update previous rect (whether it's first resize or not)
-    prevBoundingRect = rect;
-
-    if (lastGraph) {
-      renderGraph(lastGraph);
-    }
-  }, 150);
+if (window.ResizeObserver) {
+  const observer = new ResizeObserver(checkChartSizes);
+  chartHosts.forEach(host => observer.observe(host));
+} else {
+  // The TV's Chromium 56 has no ResizeObserver.
+  setInterval(checkChartSizes, 1000);
 }
 
 function resizeToAspect() {
@@ -582,15 +581,14 @@ async function refreshWeather() {
   }
 }
 
-window.addEventListener("load", () => {
-  resizeToAspect();
-  adjustQrSquare();
-});
-window.addEventListener("resize", () => {
+function layoutDashboard() {
   resizeToAspect();
   adjustQrSquare();
   handleChartResize();
-});
+}
+window.addEventListener("load", layoutDashboard);
+window.addEventListener("resize", layoutDashboard);
+document.addEventListener("visibilitychange", handleChartResize);
 if (previewMode) {
   const script = document.createElement("script");
   script.src = "dashboard-preview.js";

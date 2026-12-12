@@ -44,11 +44,13 @@ function updateStars(target, time, lighting) {
     const point = skyPoint(azimuth, altitude);
     if (point.x < 0 || point.x > 100 || point.y < 0) return;
     const brightness = smoothStep(0, 0.95, limit - mag) * smoothStep(1, 16, altitude);
-    const radius = 0.68 + 0.15 * (3.5 - mag);
+    const radius = 1.05 + 0.26 * (3.5 - mag);
     const tint = color > 1 ? "#ffe0be" : color < 0.15 ? "#e2ebff" : "#f4f3ea";
+    // Give only the brightest stars a faint rim that carries across a TV screen.
+    const rim = mag < 1.5 ? ' stroke="' + tint + '" stroke-width="1.5" stroke-opacity="0.18"' : '';
     dots.push('<circle cx="' + point.x.toFixed(2) + '%" cy="' + point.y.toFixed(2) +
-      '%" r="' + radius.toFixed(2) + '" fill="' + tint + '" opacity="' +
-      (brightness * (0.46 + 0.42 * smoothStep(0, 4, 3.5 - mag))).toFixed(2) + '"/>');
+      '%" r="' + radius.toFixed(2) + '" fill="' + tint + '"' + rim + ' opacity="' +
+      (brightness * (0.70 + 0.30 * smoothStep(0, 4, 3.5 - mag))).toFixed(2) + '"/>');
   });
   layer.innerHTML = dots.join("");
 }
