@@ -182,10 +182,11 @@ function skyLighting(weather, sun) {
   const layers = [];
   if (moonOpacity > 0) {
     const scatter = moonOpacity * moon.fraction;
-    layers.push("radial-gradient(circle closest-side at " + moon.x.toFixed(2) + "% " +
-      moon.y.toFixed(2) + "%, rgba(201,215,234," + (0.18 * scatter).toFixed(3) +
-      ") 0%, rgba(166,188,216," + (0.065 * scatter).toFixed(3) +
-      ") 14%, rgba(166,188,216,0) 58%)");
+    const halo = opacity => "rgba(211,228,255," + (opacity * scatter).toFixed(3) + ")";
+    // The moon is 3.4% of the sky height, so its rim sits at 10% of this glow.
+    layers.push("radial-gradient(circle 17vh at " + moon.x.toFixed(2) + "% " +
+      moon.y.toFixed(2) + "%, " + halo(0.52) + " 9%, " + halo(0.30) + " 15%, " +
+      halo(0.15) + " 26%, " + halo(0.055) + " 52%, " + halo(0) + " 100%)");
   }
   if (p === skies.clear && sun.elevation > -9) {
     const lowSun = 1 - smoothStep(0, 15, sun.elevation);
