@@ -196,7 +196,7 @@ def check():
             assert js(check_axes), "TV axis labels have incorrect font metrics or overlap"
             # An iframe gives Chrome 56 exact mobile viewports below its minimum window width.
             js("window.phone = document.createElement('iframe'); phone.style.border = '0';"
-               "phone.style.width = '320px'; phone.src = '/'; document.body.appendChild(phone)")
+               "phone.style.width = '320px'; phone.height = 640; phone.src = '/'; document.body.appendChild(phone)")
             wait_for("phone.contentDocument.querySelector('#historyCharts') && "
                      "!phone.contentDocument.body.classList.contains('station-offline') && "
                      "!phone.contentDocument.getElementById('historyCharts').hidden")
@@ -207,6 +207,18 @@ def check():
                          "phone.contentDocument.getElementById('tempChart').clientWidth")
                 assert js("return phone.contentWindow.Function(" + json.dumps(check_axes) + ")()"), width
                 assert js("return phone.contentWindow.Function(" + json.dumps(check_logos) + ")()"), width
+            # Chrome 56 uses the percentage fallback for the mobile scroll area.
+            js("""window.scroller = phone.contentDocument.querySelector('.outer');
+                scroller.scrollTop = 260;
+                window.chartTop = phone.contentDocument.getElementById('tempChart').getBoundingClientRect().top;""")
+            for height in (704, 640):
+                js(f"phone.height = {height}")
+                wait_for(f"scroller.clientHeight === {height}")
+                assert js("""return phone.contentWindow.scrollY === 0 && scroller.scrollTop === 260 &&
+                    phone.contentDocument.getElementById('tempChart').getBoundingClientRect().top === chartTop""")
+            assert js("""scroller.scrollTop = scroller.scrollHeight;
+                var footer = phone.contentDocument.querySelector('.col-2-1-bottom').getBoundingClientRect();
+                return footer.top > 0 && footer.bottom <= phone.contentWindow.innerHeight;""")
             fixture.available = False
             js("phone.contentWindow.refreshWeather()")
             wait_for("phone.contentDocument.body.classList.contains('station-offline')")

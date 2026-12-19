@@ -283,6 +283,9 @@ class Rain {
   updateSize() {
     const width = Math.max(1, this.target.clientWidth);
     const height = Math.max(1, this.target.clientHeight);
+    if (this.skyWidth === width && this.skyHeight === height) return;
+    this.skyWidth = width;
+    this.skyHeight = height;
     this.aspect = width / height;
     if (this.palette === skies.clear) this.target.style.setProperty("--solar-halo", (height * 0.34) + "px");
     this.camera.left = -this.aspect;

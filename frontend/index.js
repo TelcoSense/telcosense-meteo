@@ -582,7 +582,11 @@ async function refreshWeather() {
   }
 }
 
+let lastLayoutWidth;
 function layoutDashboard() {
+  // Mobile charts scale with width. Browser toolbar changes only affect height.
+  if (window.innerWidth <= 1024 && window.innerWidth === lastLayoutWidth) return;
+  lastLayoutWidth = window.innerWidth;
   resizeToAspect();
   adjustQrSquare();
   handleChartResize();

@@ -505,11 +505,31 @@ a {
 }
 
 @media screen and (max-width: 1024px) {
+  /* Scroll the dashboard inside a stable viewport on phones. */
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .outer {
+    align-items: flex-start;
+    min-height: 0;
+    height: 100%;
+    height: 100svh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .animation {
+    height: 100lvh;
+  }
+
   .container {
     margin: 0 auto;
     height: auto;
     max-height: none;
-    min-height: 100vh;
+    min-height: 100%;
   }
 
   .row,
