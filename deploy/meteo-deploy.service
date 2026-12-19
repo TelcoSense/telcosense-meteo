@@ -1,0 +1,15 @@
+[Unit]
+Description=Deploy TelcoSense Meteo from GitHub main
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=meteo-deploy
+Group=meteo-deploy
+WorkingDirectory=/opt/meteo
+EnvironmentFile=/etc/meteo/meteo.env
+# Pass the listener settings to the health check without giving the updater database access.
+UnsetEnvironment=METEO_INFLUXDB_TOKEN METEO_INFLUX_URL METEO_INFLUX_ORG
+ExecStart=/usr/local/libexec/meteo-deploy
+TimeoutStartSec=10min

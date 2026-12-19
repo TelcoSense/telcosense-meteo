@@ -1,6 +1,6 @@
 """Load the production dashboard on the Chromium engine used in Tizen 4 TVs."""
 import json
-import socket
+import os
 import time
 from datetime import UTC, datetime, timedelta
 from threading import Thread
@@ -11,6 +11,8 @@ from urllib3.exceptions import HTTPError
 from werkzeug.serving import make_server
 
 from backend.app import create_app
+
+WEBDRIVER_URL = os.getenv("WEBDRIVER_URL", "http://127.0.0.1:9515").rstrip("/")
 
 
 class StationFixture:
@@ -39,7 +41,7 @@ class StationFixture:
 
 
 def driver(path, data=None, method=None):
-    request = Request("http://browser:4444/wd/hub" + path, method=method,
+    request = Request(WEBDRIVER_URL + path, method=method,
                       data=None if data is None else json.dumps(data).encode(),
                       headers={"Content-Type": "application/json"})
     with urlopen(request, timeout=60) as response:
@@ -64,7 +66,7 @@ def check():
         if request.path.endswith((".woff2", ".ttf")):
             time.sleep(0.5)
 
-    http = make_server("0.0.0.0", 0, app, threaded=True)
+    http = make_server("127.0.0.1", 0, app, threaded=True)
     Thread(target=http.serve_forever, daemon=True).start()
     try:
         session = driver("/session", {"desiredCapabilities": {
@@ -84,7 +86,7 @@ def check():
             raise AssertionError(expression)
 
         try:
-            host = socket.gethostbyname(socket.gethostname())
+            host = "127.0.0.1"
             driver(path + "/url", {"url": f"http://{host}:{http.server_port}/"})
             assert "Chrome/56." in js("return navigator.userAgent")
             offline = ("document.body.classList.contains('station-offline') && "
@@ -152,7 +154,7 @@ def check():
             fixture.humidity = 0
             js("refreshWeather()")
             wait_for("document.getElementById('weatherText').textContent === 'Clear'")
-            assert js("return /PCLOUDY[01]\\.svg$/.test(document.getElementById('weatherIcon').src)")
+            assert js("return /PCLOUDY0?\\.svg$/.test(document.getElementById('weatherIcon').src)")
             assert js("return !document.body.contains(window.firstCanvas)")
             assert js("return document.getElementById('dewPoint').textContent") == "N/A"
             assert fixture.graph_requests == requests_after_history_loaded
@@ -216,7 +218,9 @@ def check():
                "window.codeSelect = document.getElementById('preview-pwd');"
                "window.minutes = document.getElementById('preview-minute')")
             assert js("return codeSelect.value === '0' && animation.clouds.length === 3 && !animation.precipitation.length")
-            assert js("return document.getElementById('weatherIcon').src.endsWith('/PCLOUDY1.svg')")
+            assert js("return document.getElementById('weatherIcon').src.endsWith('/PCLOUDY.svg')")
+            assert js("""var plot = echarts.getInstanceByDom(document.getElementById('humiChart'));
+                return plot.getModel().getComponent('yAxis').axis.scale.getExtent()[1] === 100;""")
             wait_for("animation.cloudMaterials.every(m => m.map.image && m.map.image.width === 512)")
             assert js("return new Set(animation.cloudMaterials.map(m => m.map.image.src)).size === 3")
             js("document.querySelector('.preview-times [value=\"1320\"]').click()")
@@ -268,7 +272,16 @@ def check():
             assert js("return Array.from(pwdConditions.keys())") == expected_codes
             assert js("return Array.from(codeSelect.options, opt => opt.value)") == [
                 *map(str, expected_codes), "Other"]
-            assert js("return [19,20,29,30].map(t => stationIsDay(t, 20, 30))") == [False, True, True, False]
+            assert js("return [19,20,21,29,30].map(t => stationIsDay(t, 20, 30))") == [False, False, True, True, False]
+            assert js("""var icons = {
+                PCLOUDY: [0], FOG: [4,5,10,30,31,32,33,34], UNKNOWN: [20,99],
+                RAIN: [21,22,40,41,42,50,51,52,53,61,80,81],
+                SHOWER: [23,60,62,63,82,83,84], SLEET: [25,54,55,56,64,65,66,67,68],
+                SNOW: [24,70,71,72,73,74,75,76,85,86,87]
+            };
+            return Object.keys(icons).every(name => icons[name].every(code =>
+                mapCode(code, true).icon === name &&
+                mapCode(code, false).icon === (name === 'UNKNOWN' ? name : name + '0')));""")
             assert js("return [20,21,22,23,24,25].every(code => mapCode(code,true).rain === 0)")
             assert js("return mapCode(74,true).drops") == ["particle"]
             assert js("return mapCode(67,false).drops") == ["drop", "snowflake"]

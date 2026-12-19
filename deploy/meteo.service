@@ -1,0 +1,22 @@
+[Unit]
+Description=TelcoSense Meteo dashboard
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/meteo/current/.venv/bin/python
+
+[Service]
+User=meteo
+Group=meteo
+WorkingDirectory=/opt/meteo/current
+EnvironmentFile=/etc/meteo/meteo.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/meteo/current/.venv/bin/python -m backend.app
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for TelcoSense Meteo updates
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -163,6 +163,7 @@ function createEChart(
     yAxis: {
       type: "value",
       scale: true,
+      max: containerId === "humiChart" ? 100 : undefined,
       name: yLabel,
       nameLocation: "middle",
       nameGap: u * 5,

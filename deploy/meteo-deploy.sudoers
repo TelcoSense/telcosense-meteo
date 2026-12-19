@@ -1,0 +1,1 @@
+meteo-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart meteo.service

@@ -11,7 +11,7 @@ const skies = {
   fog: sky("#919FA3", "#3C464C", "FOG", 30000),
   thinFog: sky("#A0AEB2", "#49545B", "FOG", 50000),
   thickFog: sky("#808D92", "#333E45", "FOG", 20000),
-  recent: sky("#7894A4", "#304252", "PCLOUDY", 70000),
+  recent: sky("#7894A4", "#304252", "UNKNOWN", 70000),
   unknown: sky("#78838C", "#333D48", "UNKNOWN", Infinity),
 
   precip: sky("#687F92", "#324353", "RAIN", 40000, 800, ["particle"]),
@@ -20,8 +20,8 @@ const skies = {
   drizzle: sky("#6E8C96", "#30454F", "RAIN", 40000, 400, ["drop"]),
   heavyDrizzle: sky("#587887", "#273B47", "RAIN", 35000, 800, ["drop"]),
   lightRain: sky("#6085A2", "#30485F", "RAIN", 40000, 1600, ["drop"]),
-  rain: sky("#476C8D", "#24394E", "RAIN", 30000, 3200, ["drop"]),
-  heavyRain: sky("#324F6D", "#192B3D", "RAIN", 20000, 6400, ["drop"]),
+  rain: sky("#476C8D", "#24394E", "SHOWER", 30000, 3200, ["drop"]),
+  heavyRain: sky("#324F6D", "#192B3D", "SHOWER", 20000, 6400, ["drop"]),
   downpour: sky("#293F5A", "#142234", "SHOWER", 16000, 8000, ["drop"]),
 
   lightFreezingDrizzle: sky("#929CAB", "#434A5D", "SLEET", 50000, 200, ["drop"]),
@@ -35,9 +35,9 @@ const skies = {
   lightSnow: sky("#AEC4D1", "#516678", "SNOW", 40000, 1600, ["snowflake"]),
   snow: sky("#96B0C1", "#415769", "SNOW", 30000, 3200, ["snowflake"]),
   heavySnow: sky("#829CAF", "#344859", "SNOW", 20000, 6400, ["snowflake"]),
-  lightPellets: sky("#94ACAF", "#41595D", "HAIL", 40000, 1600, ["particle"]),
-  pellets: sky("#7B989E", "#33494F", "HAIL", 30000, 3200, ["particle"]),
-  heavyPellets: sky("#627F87", "#263A42", "HAIL", 20000, 6400, ["particle"]),
+  lightPellets: sky("#94ACAF", "#41595D", "SNOW", 40000, 1600, ["particle"]),
+  pellets: sky("#7B989E", "#33494F", "SNOW", 30000, 3200, ["particle"]),
+  heavyPellets: sky("#627F87", "#263A42", "SNOW", 20000, 6400, ["particle"]),
 };
 
 // Unqualified reports use a representative intensity without claiming a measured one.
@@ -47,11 +47,11 @@ const pwdConditions = new Map([
   [5, ["Dense haze, smoke or dust", skies.denseHaze]],
   [10, ["Mist", skies.mist]],
   [20, ["Recent fog", skies.recent]],
-  [21, ["Recent precipitation", skies.recent]],
-  [22, ["Recent drizzle or snow grains", skies.recent]],
-  [23, ["Recent rain", skies.recent]],
-  [24, ["Recent snow", skies.recent]],
-  [25, ["Recent freezing precipitation", skies.recent]],
+  [21, ["Recent precipitation", skies.recent, "RAIN"]],
+  [22, ["Recent drizzle or snow grains", skies.recent, "RAIN"]],
+  [23, ["Recent rain", skies.recent, "SHOWER"]],
+  [24, ["Recent snow", skies.recent, "SNOW"]],
+  [25, ["Recent freezing precipitation", skies.recent, "SLEET"]],
   [30, ["Fog", skies.fog]],
   [31, ["Patchy fog", skies.thinFog]],
   [32, ["Thinning fog", skies.thinFog]],
@@ -83,10 +83,10 @@ const pwdConditions = new Map([
   [74, ["Light ice pellets", skies.lightPellets]],
   [75, ["Moderate ice pellets", skies.pellets]],
   [76, ["Heavy ice pellets", skies.heavyPellets]],
-  [80, ["Intermittent precipitation", skies.precip, "SHOWER"]],
-  [81, ["Light rain showers", skies.lightRain, "SHOWER"]],
-  [82, ["Moderate rain showers", skies.rain, "SHOWER"]],
-  [83, ["Heavy rain showers", skies.heavyRain, "SHOWER"]],
+  [80, ["Intermittent precipitation", skies.precip]],
+  [81, ["Light rain showers", skies.lightRain]],
+  [82, ["Moderate rain showers", skies.rain]],
+  [83, ["Heavy rain showers", skies.heavyRain]],
   [84, ["Violent rain showers", skies.downpour]],
   [85, ["Light snow showers", skies.lightSnow]],
   [86, ["Moderate snow showers", skies.snow]],
@@ -98,7 +98,7 @@ function mapCode(code, isDay) {
     ["Weather unknown", skies.unknown];
   return {
     text,
-    icon: icon + (isDay ? "1" : "0"),
+    icon: isDay || icon === "UNKNOWN" ? icon : icon + "0",
     palette,
     cloudDensity: palette.density,
     rain: palette.count,
@@ -110,7 +110,7 @@ const stationLatitude = 49.22712;
 const stationLongitude = 16.57441;
 
 function stationIsDay(now, sunrise, sunset) {
-  return now >= sunrise && now < sunset;
+  return now > sunrise && now < sunset;
 }
 
 // Recover the daily solar arc from the two station events. At either event

@@ -62,8 +62,10 @@ if __name__ == "__main__":
     missing = [key for key in required if not os.environ.get(key)]
     if missing:
         raise SystemExit("Missing settings: " + ", ".join(missing))
-    address = os.getenv("METEO_PORT", ":8080")
-    host, _, port = address.rpartition(":")
+    host = os.getenv("METEO_BIND_IP", "127.0.0.1")
+    port = os.getenv("METEO_HTTP_PORT", "8080")
+    if os.getenv("METEO_PORT"):
+        host, _, port = os.environ["METEO_PORT"].rpartition(":")
     with InfluxDBClient(url=os.environ["METEO_INFLUX_URL"], org=os.environ["METEO_INFLUX_ORG"],
                         token=os.environ["METEO_INFLUXDB_TOKEN"], timeout=10000) as client:
         serve(create_app(Weather(client.query_api())), host=host or "0.0.0.0", port=int(port))
