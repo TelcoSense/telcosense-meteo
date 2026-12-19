@@ -183,8 +183,7 @@ function skyLighting(weather, sun) {
   if (moonOpacity > 0) {
     const scatter = moonOpacity * moon.fraction;
     const halo = opacity => "rgba(211,228,255," + (opacity * scatter).toFixed(3) + ")";
-    // The moon is 3.4% of the sky height, so its rim sits at 10% of this glow.
-    layers.push("radial-gradient(circle 17vh at " + moon.x.toFixed(2) + "% " +
+    layers.push("radial-gradient(circle var(--lunar-halo) at " + moon.x.toFixed(2) + "% " +
       moon.y.toFixed(2) + "%, " + halo(0.52) + " 9%, " + halo(0.30) + " 15%, " +
       halo(0.15) + " 26%, " + halo(0.055) + " 52%, " + halo(0) + " 100%)");
   }
@@ -198,7 +197,7 @@ function skyLighting(weather, sun) {
     const tint = mixSky("#FFF5DA", "#FFBD7A", lowSun);
     const rgb = [1, 3, 5].map(i => parseInt(tint.slice(i, i + 2), 16)).join(",");
     const halo = opacity => "rgba(" + rgb + "," + (strength * opacity).toFixed(3) + ")";
-    layers.push("radial-gradient(circle var(--solar-halo, 96px)" + position + ", " + core +
+    layers.push("radial-gradient(circle var(--solar-halo)" + position + ", " + core +
       " 0%, " + core + " 5.2%, " + rim + " 6.4%, " + halo(0.82) + " 7.6%, " +
       halo(0.55) + " 11%, " + halo(0.26) + " 22%, " + halo(0.10) + " 45%, " + halo(0) + " 100%)");
   }

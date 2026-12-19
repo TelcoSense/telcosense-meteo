@@ -1,4 +1,9 @@
-.animation { overflow: hidden; }
+.animation {
+  overflow: hidden;
+  --moon-diameter: 4.25vh;
+  --lunar-halo: calc(5 * var(--moon-diameter));
+  --solar-halo: calc(10 * var(--moon-diameter));
+}
 .animation canvas { position: relative; }
 
 .sky-stars {
@@ -13,7 +18,7 @@
 .sky-moon {
   position: absolute;
   width: 100%;
-  height: 3.4%;
+  height: var(--moon-diameter);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }

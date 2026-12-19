@@ -58,7 +58,7 @@ function updateStars(target, time, lighting) {
 function updateMoon(target, lighting) {
   const moon = lighting.moon;
   let disc = target.querySelector(".sky-moon");
-  if (!lighting.moonOpacity || moon.x < -2 || moon.x > 102) {
+  if (!lighting.moonOpacity) {
     if (disc) disc.style.display = "none";
     return;
   }
@@ -287,7 +287,6 @@ class Rain {
     this.skyWidth = width;
     this.skyHeight = height;
     this.aspect = width / height;
-    if (this.palette === skies.clear) this.target.style.setProperty("--solar-halo", (height * 0.34) + "px");
     this.camera.left = -this.aspect;
     this.camera.right = this.aspect;
     this.camera.updateProjectionMatrix();
