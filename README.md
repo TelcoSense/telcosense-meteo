@@ -85,6 +85,19 @@ Open [the full dashboard preview](http://127.0.0.1:8080/?preview=1) to try sampl
 
 The dashboard reads current conditions from `GET /api/meteo` and chart history from `GET /api/graph`. Both paths also work directly for other clients. The current conditions endpoint checks the InfluxDB connection.
 
+### Weather icons
+
+Use either PNG directly in an image tag. Both use the station's sunrise and sunset to select the day or night artwork. The JSON fields below are available in `GET /api/meteo`.
+
+| PNG endpoint | JSON field | Station field |
+| --- | --- | --- |
+| `/api/meteo/icon.png` | `code` | `pwd_pw_code` |
+| `/api/meteo/icon-15m.png` | `code15m` | `pwd_pw_code_15m` |
+
+Both URLs serve transparent 256 × 256 PNGs. They share a 15-second server cache and read the latest samples from the past five minutes. The station supplies the 15-minute code directly. Each URL returns the question-mark icon if its own code is missing or unsupported, or if InfluxDB is unavailable. The PNGs in `backend/icons` are pre-rendered from the matching files in `frontend/public/SVG`.
+
+### Data availability
+
 The dashboard checks current readings every 15 seconds. When InfluxDB is unreachable or the station has no numeric observation other than a condition code in the last five minutes, the current endpoint returns HTTP 503. The site shows the TelcoSense wordmark and “Live readings are temporarily unavailable.” The dashboard returns automatically when fresh readings arrive. A missing individual reading displays as `N/A`. Chart history refreshes separately, with a shared 60-second cache per server process.
 
 ## Test

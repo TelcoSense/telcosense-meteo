@@ -5,9 +5,10 @@ from zoneinfo import ZoneInfo
 
 from .solar import sun_times
 
+CODE_FIELDS = {"pwd_pw_code": "code", "pwd_pw_code_15m": "code15m"}
 CURRENT_FIELDS = {
     "humi": "humi", "press": "press", "pwd_visibility": "visib", "temp": "temp",
-    "wind_speed": "windSpeed", "wind_dir": "windDir", "rain": "rain", "pwd_pw_code": "code",
+    "wind_speed": "windSpeed", "wind_dir": "windDir", "rain": "rain", **CODE_FIELDS,
 }
 GRAPH_FIELDS = {
     "temp": "temp", "wind_speed": "windSpeed", "pwd_water_intensity": "rain", "humi": "humi",
@@ -30,14 +31,19 @@ class Weather:
         )
         for record in self.query_api.query_stream(query):
             value = record.get_value()
-            if isinstance(value, (float, int)) and isfinite(value):
+            if type(value) in (float, int) and isfinite(value):
                 yield record.get_field(), record.values.get("_time"), value
 
+    def latest(self, fields):
+        result = dict.fromkeys(fields.values())
+        for field, _, value in self.records("5m", fields, "|> last()"):
+            result[fields[field]] = value
+        return result
+
     def current(self):
-        result = dict.fromkeys(CURRENT_FIELDS.values())
-        for field, _, value in self.records("5m", CURRENT_FIELDS, "|> last()"):
-            result[CURRENT_FIELDS[field]] = value
-        if not any(value is not None for key, value in result.items() if key not in ("code", "windDir")):
+        result = self.latest(CURRENT_FIELDS)
+        if not any(value is not None for key, value in result.items()
+                   if key not in ("code", "code15m", "windDir")):
             return None
 
         result["rainSum"] = None
