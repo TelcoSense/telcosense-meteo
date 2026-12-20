@@ -79,7 +79,7 @@ class WeatherTests(unittest.TestCase):
     def test_synop_icons_use_url_code_and_station_time_without_queries(self):
         with patch("backend.app.datetime") as clock:
             clock.now.return_value = datetime(2026, 12, 9, 12, tzinfo=UTC)
-            for code, filename in [("0", "PCLOUDY.png"), ("00", "PCLOUDY.png"),
+            for code, filename in [("0", "CLEAR.png"), ("00", "CLEAR.png"),
                                    ("04", "FOG.png"), ("61", "RAIN.png"), ("99", "UNKNOWN.png")]:
                 with self.subTest(code=code), self.client.get(f"/api/synop/{code}.png") as response:
                     self.assertEqual(response.status_code, 200)
@@ -88,6 +88,8 @@ class WeatherTests(unittest.TestCase):
                     self.assertEqual(response.headers["Cache-Control"], "no-store")
                     self.assertEqual(response.data, (ICON_DIR / filename).read_bytes())
             clock.now.return_value = datetime(2026, 12, 9, 20, tzinfo=UTC)
+            with self.client.get("/api/synop/0.png") as response:
+                self.assertEqual(response.data, (ICON_DIR / "CLEAR0.png").read_bytes())
             with self.client.get("/api/synop/61.png") as response:
                 self.assertEqual(response.data, (ICON_DIR / "RAIN0.png").read_bytes())
         self.api.query_stream.assert_not_called()
@@ -103,7 +105,7 @@ class WeatherTests(unittest.TestCase):
     def test_weather_icon_assets_and_solar_boundaries(self):
         sunrise, sunset = map(datetime.fromisoformat, sun_times(date(2026, 12, 9)))
         noon = datetime(2026, 12, 9, 12, tzinfo=UTC)
-        for code, name in [(0, "PCLOUDY"), (4, "FOG"), (51, "RAIN"), (63, "SHOWER"),
+        for code, name in [(0, "CLEAR"), (4, "FOG"), (51, "RAIN"), (63, "SHOWER"),
                            (67, "SLEET"), (74, "SNOW"), (20, "UNKNOWN"), (61.5, "UNKNOWN")]:
             for instant in (sunrise, noon, sunset):
                 path = icon_path(code, instant)

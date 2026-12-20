@@ -91,6 +91,8 @@ In Grafana's image panel, set **Base URL** to `https://meteo.telcosense.cz/api/s
 
 `GET /api/synop/{code}.png` accepts one or two ASCII digits (0–99, including `00`). It returns a transparent 256 × 256 PNG using the station's current sunrise and sunset for day and night artwork. Unmapped codes return the question-mark icon. Invalid inputs return HTTP 404. Image requests never query InfluxDB.
 
+For code `0` or `00`, the PNG shows a sun by day and a crescent moon at night. The dashboard keeps its partly cloudy icon for the same code.
+
 ### Data availability
 
 The dashboard checks current readings every 15 seconds. When InfluxDB is unreachable or the station has no numeric observation other than a condition code in the last five minutes, the current endpoint returns HTTP 503. The site shows the TelcoSense wordmark and “Live readings are temporarily unavailable.” The dashboard returns automatically when fresh readings arrive. A missing individual reading displays as `N/A`. Chart history refreshes separately, with a shared 60-second cache per server process.
