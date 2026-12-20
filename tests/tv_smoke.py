@@ -133,6 +133,7 @@ def check():
             requests_after_history_loaded = fixture.graph_requests
             assert js("return document.querySelector('img[alt*=QR]').naturalWidth") == 444
             assert js("return document.querySelector('img[alt*=QR]').closest('a').href") == "https://telcosense.cz/"
+            assert js("return document.querySelector('.mobile-telcosense').offsetWidth === 0")
             check_logos = """
                 var logos = Array.from(document.querySelectorAll('.top-col-icon img'));
                 var visibleHeights = logos.map((img, i) => img.getBoundingClientRect().height *
@@ -217,8 +218,14 @@ def check():
                 assert js("""return phone.contentWindow.scrollY === 0 && scroller.scrollTop === 260 &&
                     phone.contentDocument.getElementById('tempChart').getBoundingClientRect().top === chartTop""")
             assert js("""scroller.scrollTop = scroller.scrollHeight;
-                var footer = phone.contentDocument.querySelector('.col-2-1-bottom').getBoundingClientRect();
-                return footer.top > 0 && footer.bottom <= phone.contentWindow.innerHeight;""")
+                var doc = phone.contentDocument;
+                var link = doc.querySelector('.col-2-1 .mobile-telcosense');
+                var box = link.getBoundingClientRect();
+                return doc.querySelector('.col-2-2').offsetWidth === 0 &&
+                    link.href === 'https://telcosense.cz/' && link.querySelector('img').naturalWidth > 0 &&
+                    box.height >= 44 && box.top >= doc.querySelector('.col-2-1-bottom').getBoundingClientRect().bottom &&
+                    box.bottom <= phone.contentWindow.innerHeight &&
+                    link.contains(doc.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));""")
             fixture.available = False
             js("phone.contentWindow.refreshWeather()")
             wait_for("phone.contentDocument.body.classList.contains('station-offline')")

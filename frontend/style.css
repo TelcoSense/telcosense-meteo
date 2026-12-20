@@ -94,6 +94,10 @@ body {
   flex: 1 1 auto;
 }
 
+.mobile-telcosense {
+  display: none;
+}
+
 .col-2-2 {
   flex: 0 0 auto;
   height: 100%;
@@ -560,6 +564,21 @@ a {
 
   .col-2-2 {
     display: none;
+  }
+
+  .mobile-telcosense {
+    display: flex;
+    align-items: center;
+    width: 154px;
+    max-width: 100%;
+    min-height: 44px;
+    margin: 14px auto 0;
+  }
+
+  .mobile-telcosense img {
+    width: 100%;
+    height: auto;
+    filter: invert(1);
   }
 
   .col-2-1-top {
