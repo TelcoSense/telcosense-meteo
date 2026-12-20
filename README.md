@@ -87,14 +87,9 @@ The dashboard reads current conditions from `GET /api/meteo` and chart history f
 
 ### Weather icons
 
-Use either PNG directly in an image tag. Both use the station's sunrise and sunset to select the day or night artwork. The JSON fields below are available in `GET /api/meteo`.
+In Grafana's image panel, set **Base URL** to `https://meteo.telcosense.cz/api/synop/`. Keep the existing query, icon field and `.png` suffix. For example, a value of `61` loads [the rain icon](https://meteo.telcosense.cz/api/synop/61.png).
 
-| PNG endpoint | JSON field | Station field |
-| --- | --- | --- |
-| `/api/meteo/icon.png` | `code` | `pwd_pw_code` |
-| `/api/meteo/icon-15m.png` | `code15m` | `pwd_pw_code_15m` |
-
-Both URLs serve transparent 256 × 256 PNGs. They share a 15-second server cache and read the latest samples from the past five minutes. The station supplies the 15-minute code directly. Each URL returns the question-mark icon if its own code is missing or unsupported, or if InfluxDB is unavailable. The PNGs in `backend/icons` are pre-rendered from the matching files in `frontend/public/SVG`.
+`GET /api/synop/{code}.png` accepts one or two ASCII digits (0–99, including `00`). It returns a transparent 256 × 256 PNG using the station's current sunrise and sunset for day and night artwork. Unmapped codes return the question-mark icon. Invalid inputs return HTTP 404. Image requests never query InfluxDB.
 
 ### Data availability
 

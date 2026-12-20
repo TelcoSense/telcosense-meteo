@@ -76,43 +76,29 @@ class WeatherTests(unittest.TestCase):
         for field in ("humi", "code", "code15m", "rainSum", "snowSum"):
             self.assertIsNone(data[field])
 
-    def test_icon_routes_share_only_the_two_code_fields(self):
-        self.api.query_stream.return_value = [record("pwd_pw_code", 0.0), record("pwd_pw_code_15m", 62)]
+    def test_synop_icons_use_url_code_and_station_time_without_queries(self):
         with patch("backend.app.datetime") as clock:
             clock.now.return_value = datetime(2026, 12, 9, 12, tzinfo=UTC)
-            for url, filename in [("/api/meteo/icon.png?field=other&file=../.env", "PCLOUDY.png"),
-                                  ("/api/meteo/icon-15m.png", "SHOWER.png")]:
-                with self.client.get(url) as response:
+            for code, filename in [("0", "PCLOUDY.png"), ("00", "PCLOUDY.png"),
+                                   ("04", "FOG.png"), ("61", "RAIN.png"), ("99", "UNKNOWN.png")]:
+                with self.subTest(code=code), self.client.get(f"/api/synop/{code}.png") as response:
                     self.assertEqual(response.status_code, 200)
                     self.assertEqual(response.mimetype, "image/png")
                     self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+                    self.assertEqual(response.headers["Cache-Control"], "no-store")
                     self.assertEqual(response.data, (ICON_DIR / filename).read_bytes())
             clock.now.return_value = datetime(2026, 12, 9, 20, tzinfo=UTC)
-            with self.client.get("/api/meteo/icon.png") as response:
-                self.assertEqual(response.data, (ICON_DIR / "PCLOUDY0.png").read_bytes())
-        self.api.query_stream.assert_called_once()
-        query = self.api.query_stream.call_args.args[0]
-        self.assertIn('r._field == "pwd_pw_code"', query)
-        self.assertIn('r._field == "pwd_pw_code_15m"', query)
-        self.assertNotIn("other", query)
-        self.assertNotIn("temp", query)
-        self.assertEqual(self.client.get("/api/meteo/other.png").status_code, 404)
+            with self.client.get("/api/synop/61.png") as response:
+                self.assertEqual(response.data, (ICON_DIR / "RAIN0.png").read_bytes())
+        self.api.query_stream.assert_not_called()
 
-    def test_missing_icons_and_station_outages_use_unknown_then_recover(self):
-        self.api.query_stream.side_effect = [
-            [record("pwd_pw_code", 61)], HTTPError("outage"), [record("pwd_pw_code_15m", 72)]
-        ]
-        unknown = (ICON_DIR / "UNKNOWN.png").read_bytes()
-        with patch("backend.app.monotonic", return_value=100) as clock:
-            for now, suffix in [(100, "-15m"), (115, ""), (129, "-15m")]:
-                clock.return_value = now
-                with self.client.get("/api/meteo/icon" + suffix + ".png") as response:
-                    self.assertEqual(response.data, unknown)
-            clock.return_value = 130
-            with self.client.get("/api/meteo/icon-15m.png") as response:
-                self.assertNotEqual(response.data, unknown)
-                self.assertEqual(response.mimetype, "image/png")
-        self.assertEqual(self.api.query_stream.call_count, 3)
+    def test_invalid_synop_codes_and_retired_icon_routes_return_404(self):
+        for code in ("100", "000", "-1", "61.0", "６１", "RAIN", "../RAIN", ""):
+            with self.subTest(code=code):
+                self.assertEqual(self.client.get(f"/api/synop/{code}.png").status_code, 404)
+        for url in ("/api/meteo/icon.png", "/api/meteo/icon-15m.png"):
+            self.assertEqual(self.client.get(url).status_code, 404)
+        self.api.query_stream.assert_not_called()
 
     def test_weather_icon_assets_and_solar_boundaries(self):
         sunrise, sunset = map(datetime.fromisoformat, sun_times(date(2026, 12, 9)))
