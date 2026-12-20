@@ -163,7 +163,6 @@ function createEChart(
     yAxis: {
       type: "value",
       scale: true,
-      max: containerId === "humiChart" ? 100 : undefined,
       name: yLabel,
       nameLocation: "middle",
       nameGap: u * 5,
@@ -203,6 +202,13 @@ function createEChart(
     series: series,
   };
 
+  if (containerId === "humiChart" && seriesData.length) {
+    // Check the rounded top tick, which can exceed 100 even for valid readings.
+    const range = [Math.min.apply(null, seriesData), Math.max.apply(null, seriesData)];
+    const scale = echarts.helper.createScale(range, option.yAxis);
+    if (scale.getExtent()[1] > 100) option.yAxis.max = 100;
+    if (range[0] > 100) option.yAxis.min = 99;
+  }
   chart.setOption(option, true);
   return chart;
 }

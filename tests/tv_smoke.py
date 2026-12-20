@@ -232,7 +232,16 @@ def check():
             assert js("return codeSelect.value === '0' && animation.clouds.length === 3 && !animation.precipitation.length")
             assert js("return document.getElementById('weatherIcon').src.endsWith('/PCLOUDY.svg')")
             assert js("""var plot = echarts.getInstanceByDom(document.getElementById('humiChart'));
-                return plot.getModel().getComponent('yAxis').axis.scale.getExtent()[1] === 100;""")
+                function topTick() {
+                    return plot.getModel().getComponent('yAxis').axis.scale.getExtent()[1];
+                }
+                var normal = topTick();
+                // ECharts would round this range up to 102%.
+                createEChart('humiChart', [86, 99.8], lastGraph.humi.time.slice(0, 2), 'Humidity [%]');
+                var capped = topTick();
+                renderGraph(lastGraph);
+                return normal >= Math.max.apply(null, lastGraph.humi.values) && normal < 100 &&
+                    capped === 100 && topTick() === normal;""")
             wait_for("animation.cloudMaterials.every(m => m.map.image && m.map.image.width === 512)")
             assert js("return new Set(animation.cloudMaterials.map(m => m.map.image.src)).size === 3")
             js("document.querySelector('.preview-times [value=\"1320\"]').click()")
