@@ -2,6 +2,13 @@ let animation;
 let lastGraph;
 const previewMode = new URLSearchParams(location.search).get("preview") === "1";
 
+// git archive expands the build ID when packaging a release.
+const appVersion = document.getElementById("appVersion");
+if (appVersion) {
+  const build = appVersion.dataset.build;
+  appVersion.textContent += /^[0-9a-f]+$/.test(build) ? "+" + build : "-dev";
+}
+
 function dashboardTime(value) {
   const time = moment(value);
   return previewMode ? time.utcOffset(60) : time;

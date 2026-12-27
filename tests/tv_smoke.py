@@ -134,6 +134,17 @@ def check():
             assert js("return document.querySelector('img[alt*=QR]').naturalWidth") == 444
             assert js("return document.querySelector('img[alt*=QR]').closest('a').href") == "https://telcosense.cz/"
             assert js("return document.querySelector('.mobile-telcosense').offsetWidth === 0")
+            check_dashboard_info = r"""
+                var link = document.querySelector('.dashboard-info a');
+                var version = document.getElementById('appVersion');
+                var footer = document.querySelector('.col-2-1').getBoundingClientRect();
+                return link.href === 'https://meteo.telcosense.cz/' &&
+                    link.textContent === 'meteo.telcosense.cz' && link.offsetWidth > 0 &&
+                    /^v\d+\.\d+\.\d+(-dev|\+[0-9a-f]+)$/.test(version.textContent) &&
+                    link.getBoundingClientRect().left >= footer.left &&
+                    version.getBoundingClientRect().right <= footer.right;
+            """
+            assert js(check_dashboard_info)
             check_logos = """
                 var logos = Array.from(document.querySelectorAll('.top-col-icon img'));
                 var visibleHeights = logos.map((img, i) => img.getBoundingClientRect().height *
@@ -208,6 +219,7 @@ def check():
                          "phone.contentDocument.getElementById('tempChart').clientWidth")
                 assert js("return phone.contentWindow.Function(" + json.dumps(check_axes) + ")()"), width
                 assert js("return phone.contentWindow.Function(" + json.dumps(check_logos) + ")()"), width
+                assert js("return phone.contentWindow.Function(" + json.dumps(check_dashboard_info) + ")()"), width
             # Chrome 56 uses the percentage fallback for the mobile scroll area.
             js("""window.scroller = phone.contentDocument.querySelector('.outer');
                 scroller.scrollTop = 260;

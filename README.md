@@ -60,6 +60,8 @@ For `https://meteo.telcosense.cz/`, point DNS at the HTTPS reverse proxy and for
 
 ### Updates and recovery
 
+The dashboard footer shows the release version and short Git commit ID, for example `v1.0.0+abc1234`. The VM's existing `git archive` step fills in the build ID through `.gitattributes`. A local checkout displays `v1.0.0-dev`. For a new numbered release, update the version in `#appVersion` in `frontend/index.html`.
+
 Push or merge into `main` to deploy. Each new commit gets its own `.venv` under `/opt/meteo/releases/<commit>`. The updater installs the locked dependencies and runs the Python tests before switching `/opt/meteo/current` and restarting Waitress. The restart briefly interrupts requests. If the dashboard fails its startup check, the updater restores the previous release and skips the failed commit. The check uses `/` so a station outage does not trigger a rollback.
 
 ```sh
